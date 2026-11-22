@@ -1266,3 +1266,30 @@ Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
 proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
 texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
 se repite la petición ni se guarda un resultado parcial como válido.
+
+### Navegación en móvil
+
+En pantallas de hasta 650 px, Arkhé muestra una barra superior de hasta 64 px con
+la marca y el botón «Menú». La navegación se despliega dentro del flujo de la página;
+se cierra con Escape o al elegir un destino y devuelve el foco al botón. Entre 651 y
+900 px se conserva el carril de iconos. El enlace «Saltar al contenido» aparece al
+recibir el foco. Las propuestas abiertas reúnen sus acciones en una barra; en móvil
+las acciones secundarias están dentro de «Más».
+
+Las confirmaciones usan el diálogo de la aplicación. El envío a proveedores remotos
+solo se autoriza pulsando «Autorizar envío»: cancelar, cerrar o cualquier error
+rechaza la operación.
+
+Ajustes muestra como máximo dos columnas y separa los metadatos de cada materia,
+grupo y horario. La biblioteca móvil permite leer el título completo del documento.
+Las propuestas antiguas presentan la guía teórica en el bloque 02, antes de las actividades.
+
+El control de calidad de indicaciones aparece solo cuando la propuesta contiene
+indicaciones del profesor y se presenta separado de las acciones de revisión.
+
+Para comprobar la interfaz sin red real, ejecuta
+`uv run --locked python scripts/check_ui_local.py`. Las referencias incluyen la
+propuesta abierta con un esquema sintético y un viewport móvil tras desplazarse.
+La impresión mantiene Egipto con sus cinco tarjetas de audición. Actualiza únicamente
+las vistas revisadas mediante `--update-baseline --update-views ...`; cada referencia
+se documenta en `tests/ui_baseline/arkhe-diferencias.md`.

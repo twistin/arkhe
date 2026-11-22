@@ -200,7 +200,8 @@ function panelMaterias() {
         store.state.config.subjects.map(s => [
           `<div class="setting-row"><span>${e(s.name)}<small>`,
           `${e(store.state.documents.filter(d=>d.subjects.includes(s.id)).length)}`,
-          ` documentos</small></span><button class="icon-button" data-edit-subject="${e(s.id)}`,
+          ` ${store.state.documents.filter(d=>d.subjects.includes(s.id)).length === 1 ? 'documento' : 'documentos'}`,
+          `</small></span><button class="icon-button" data-edit-subject="${e(s.id)}`,
           `" aria-label="Editar ${e(s.name)}">${icon('edit')}</button></div>`
         ].join('')).join('') || '<p class="muted-small">Crea una materia para empezar a organizar tus fuentes.</p>'
       }`

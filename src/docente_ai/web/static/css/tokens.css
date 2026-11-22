@@ -21,3 +21,16 @@
   --sans: "Arkhé Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --serif: "Arkhé Serif", Baskerville, Georgia, serif;
 }
+
+/* Escalas compartidas de interfaz. */
+:root {
+ --espacio-1: .25rem; --espacio-2: .5rem; --espacio-3: .75rem; --espacio-4: 1rem;
+ --espacio-6: 1.5rem; --espacio-8: 2rem; --radio: .5rem; --radio-grande: 1rem;
+ --texto-pequeno: .8rem; --texto-normal: 1rem; --borde: 1px; --barra-movil: 4rem;
+ --ancho-campo: 8rem; --giro: .8s;
+}
+
+:root {
+ --ancho-tarjeta: 16rem; --ancho-nodo: 12rem; --interlineado: 1.55;
+ --interlineado-amplio: 1.7; --peso-fuerte: 700; --peso-medio: 600;
+}

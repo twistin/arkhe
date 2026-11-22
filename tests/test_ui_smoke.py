@@ -19,7 +19,7 @@ from docente_ai.rag.service import index_library
 from docente_ai.rag.settings import RagSettings
 from docente_ai.storage import import_config
 from docente_ai.web.app import create_app
-from docente_ai.web.workspace import Workspace, daily_agenda
+from docente_ai.web.workspace import Workspace, daily_agenda, weekly_planner
 from test_generation import FakeEmbedder, FakeGenerator, TEXT, EXAMPLE
 from test_pedagogy import proposal
 from test_ui_actions import registro, ROOT as JS_ROOT
@@ -37,13 +37,11 @@ def synthetic_ui(tmp_path, monkeypatch):
     import_config(db, load(EXAMPLE))
     fichas_dir = tmp_path / 'data/fichas'
     fichas_dir.mkdir(parents=True, exist_ok=True)
-    from docente_ai.teaching.fichas import FICHAS_CONFIG_DIR
-    template = FICHAS_CONFIG_DIR / 'egipto.yaml'
-    if template.is_file():
-        (fichas_dir / 'egipto.yaml').write_text(
-            template.read_text(encoding='utf-8').replace('verificado: false', 'verificado: true'),
-            encoding='utf-8',
-        )
+    template = Path(__file__).parent / 'fixtures/ficha-egipto.yaml'
+    (fichas_dir / 'egipto.yaml').write_text(template.read_text(encoding='utf-8'), encoding='utf-8')
+    # Lectura y verificación de fichas limitadas a la copia temporal del test.
+    monkeypatch.setattr('docente_ai.teaching.fichas.FICHAS_DEFAULT_DIR', fichas_dir)
+    monkeypatch.setattr('docente_ai.teaching.fichas.FICHAS_CONFIG_DIR', tmp_path / 'sin-fichas')
     config = tmp_path / 'config'
     config.mkdir()
     (config / 'rag.yaml').write_text('schema_version: 1\nembeddings:\n  model: embed:1\n')
@@ -66,6 +64,8 @@ def synthetic_ui(tmp_path, monkeypatch):
     with connect(db) as connection, connection:
         connection.execute('UPDATE generation_runs SET created_at=?', (FIXED_TIME.isoformat(),))
     monkeypatch.setattr('docente_ai.web.workspace.daily_agenda', lambda raw: daily_agenda(raw, date(2026, 9, 7)))
+    monkeypatch.setattr('docente_ai.web.workspace.weekly_planner',
+                        lambda config, day=None, **kwargs: weekly_planner(config, day or date(2026, 9, 7), **kwargs))
     ws = Workspace(tmp_path, embedder_factory=FakeEmbedder)
     ws.model_status = lambda: {'connected': True, 'models': ['gen:1'], 'ollama_models': ['gen:1'],
                               'embedding_models': ['embed:1'], 'generation': 'gen:1', 'embeddings': 'embed:1',
@@ -157,19 +157,19 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
                     '(nodes, attr) => nodes.map(node => node.getAttribute(attr))', attribute)
                 assert set(references) <= registered[key].keys(), references
 
-        def capture(target, name):
+        def capture(target, name, completa=True):
             check_handlers(target)
             target.evaluate('() => document.fonts.ready')
             path = capture_dir / f'{profile}-{name}.png'
-            target.screenshot(path=str(path), full_page=True, animations='disabled', caret='hide')
+            target.screenshot(path=str(path), full_page=completa, animations='disabled', caret='hide')
             baseline_path = BASELINE / path.name
             if update and (not update_views or name in update_views):
                 BASELINE.mkdir(exist_ok=True)
                 baseline_path.write_bytes(path.read_bytes())
                 report['captures'][name] = {'changed_pixels': 0, 'baseline_created': True}
             elif comparable:
-                assert baseline_path.exists(), f'Falta la referencia {baseline_path.name}'
-                report['captures'][name] = compare_capture(path, baseline_path, strict=strict)
+                report['captures'][name] = (compare_capture(path, baseline_path, strict=strict)
+                    if baseline_path.exists() else {'accepted': False, 'reason': 'Referencia nueva pendiente de revisión'})
             else:
                 report['captures'][name] = {'comparison_skipped': 'Entorno distinto al de referencia.'}
         for view in VIEWS:
@@ -179,6 +179,22 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
             except playwright.TimeoutError:
                 pytest.fail('Arranque fallido: ' + repr(report) + ' · ' + page.locator('#main').inner_text())
             assert page.locator(f'[data-nav="{view}"]').get_attribute('aria-current') == 'page'
+            if view == 'ajustes':
+                assert page.locator('[data-action="download-calendar"]').evaluate("""n => {
+                    const boton = n.getBoundingClientRect(), tarjeta = n.closest('.panel').getBoundingClientRect();
+                    return boton.left >= tarjeta.left && boton.right <= tarjeta.right;
+                }""")
+                if profile == 'escritorio':
+                    posiciones = page.locator('.settings-grid > .panel').evaluate_all(
+                        '(nodos) => nodos.map(n => Math.round(n.getBoundingClientRect().x))')
+                    assert len(set(posiciones)) <= 2
+                assert page.locator('.setting-row small').first.evaluate('(n) => getComputedStyle(n).display') == 'block'
+            if view == 'biblioteca' and profile == 'movil':
+                assert page.locator('.source-title').bounding_box()['width'] > 180
+                assert page.locator('.source-title').is_visible()
+                assert page.get_by_role('tab', name='Todas las fuentes').is_visible()
+            if view == 'diario':
+                assert page.locator('.planner-date-input').input_value() == '2026-09-07'
             capture(page, view)
         page.goto(ORIGIN + '/#ajustes')
         assert page.get_by_text('Lunes · 17:00–18:00 · Aula 1', exact=True).is_visible()
@@ -237,14 +253,80 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
         page.locator('[data-action="close-dialog"]').click()
         page.goto(ORIGIN + '/#propuestas')
         page.locator(f'[data-run="{proposal_id}"]').click()
+        page.locator('.result').wait_for()
+        propuesta_fixture = json.loads((Path(__file__).parent / 'fixtures/propuesta-secuencia.json').read_text())
+        esquema = propuesta_fixture['visualizations'][0]
+        page.evaluate("""async propuesta => {
+            const {store} = await import('/assets/js/state.js');
+            const {render} = await import('/assets/js/ui.js');
+            store.currentRun = structuredClone(store.currentRun);
+            store.currentRun.prompt_version = propuesta.prompt_version;
+            store.currentRun.request.question = propuesta.title;
+            store.currentRun.display_title = 'Del pulso a la frase';
+            store.currentRun.original_topic = 'Del pulso a la frase';
+            store.currentRun.request.pedagogy.teacher_criteria = '';
+            store.currentRun.request.pedagogy.requirements = [];
+            store.currentRun.request.requirements = [];
+            store.currentRun.result.requirements = [];
+            store.currentRun.ficha = null;
+            store.currentRun.result.claims.forEach((seccion, i) => Object.assign(seccion, propuesta.sections[i]));
+            store.currentRun.result.visualizations = propuesta.visualizations;
+            render();
+        }""", propuesta_fixture)
+        assert page.locator('.theory-block h3').inner_text() == 'Contenidos y ejemplos'
+        numeros = page.locator('.pedagogy-block > .block-header > .block-num').all_text_contents()
+        assert numeros[:4] == ['01', '02', '03', '04']
+        assert len(numeros) == len(set(numeros)), numeros
+        nodos = page.locator('.source-visual-sequence .visual-node')
+        assert nodos.count() == len(esquema['items'])
+        assert nodos.first.locator('strong').evaluate('(n) => getComputedStyle(n).display') == 'block'
+        assert nodos.first.locator('span').evaluate('(n) => getComputedStyle(n).display') == 'block'
+        assert page.locator('.quality-block').count() == 0
+        # Una cobertura residual no crea indicaciones que el profesor no ha escrito.
+        assert page.evaluate("""async () => {
+            const {store} = await import('/assets/js/state.js');
+            const {resultHTML} = await import('/assets/js/componentes/documentos.js');
+            const run = structuredClone(store.currentRun);
+            run.request.pedagogy.requirements = [{id:'R1', description:'Indicación sintética'}];
+            const nodo = document.createElement('div');
+            nodo.innerHTML = resultHTML(run);
+            return nodo.querySelectorAll('.quality-block').length;
+        }""") == 1
+        capture(page, 'propuesta-abierta')
+        if profile == 'movil':
+            assert page.locator('.sidebar').bounding_box()['height'] <= 64
+            page.locator('.menu-movil').click()
+            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'true'
+            page.keyboard.press('Escape')
+            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'false'
+            assert page.locator('.menu-movil').evaluate('(nodo) => nodo === document.activeElement')
+            page.locator('.menu-movil').click()
+            page.locator('[data-nav="propuestas"]').click()
+            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'false'
+            assert page.locator('.menu-movil').evaluate('(nodo) => nodo === document.activeElement')
+            page.evaluate('window.scrollTo(0, 500)')
+            assert page.locator('.sidebar').bounding_box()['y'] < 0
+            capture(page, 'propuesta-desplazada', completa=False)
+            page.evaluate('window.scrollTo(0, 0)')
+        # Recuperar la propuesta original de Egipto; la sintética solo sirve para la guía abierta.
+        page.locator('[data-action="close-run"]').click()
+        page.locator(f'[data-run="{proposal_id}"]').click()
+        assert '[object Object]' not in page.locator('.egypt-hist-body').inner_text()
+        numeros = page.locator('.pedagogy-block > .block-header > .block-num').all_text_contents()
+        assert len(numeros) == len(set(numeros)), numeros
+        # Simular la acción explícita del profesor solo en el espacio temporal del test.
+        page.locator('[data-action="verificar-ficha"]').click()
+        page.wait_for_function("() => !document.querySelector('[data-action=\"verificar-ficha\"]')")
         page.locator('[data-student-run]').click()
         page.locator('.student-handout').wait_for()
         check_handlers(page)
         # Cubrir ambos controles delegados de las láminas.
         tabs = page.locator('.student-dialog .egypt-tab-btn')
+        assert tabs.count() == 2
         tabs.nth(1).click()
         assert page.locator('.student-dialog #egypt-page-2').is_visible()
         tabs.nth(0).click()
+        assert page.locator('.student-dialog .listening-card').count() == 5
         page.locator('[data-action="print-student"]').click()
         frame = page.frame_locator('#student-print-frame')
         frame.locator('.student-handout').wait_for(state='attached')
@@ -254,6 +336,9 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
         printed.emulate_media(media='print')
         printed.goto(ORIGIN + '/__impresion__')
         printed.locator('.student-handout').wait_for()
+        assert printed.locator('.egypt-infographic-poster').count() == 1
+        assert printed.locator('.listening-card').count() == 5
+        assert '[object Object]' not in printed.locator('.egypt-hist-body').inner_text()
         capture(printed, 'impresion')
         # Formularios y eventos delegados: configuración de materias sin tocar referencias.
         page.locator('[data-action="close-dialog"]').click()

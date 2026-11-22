@@ -14,3 +14,38 @@
 }
 @media(max-width:700px){.topbar{flex-wrap:wrap;height:auto;gap:8px;padding-block:12px;}#generation-indicator{order:3;width:100%;max-width:none;}}
 
+
+@media (min-width: 651px) and (max-width: 900px) {
+ .sidebar { padding-inline: var(--espacio-2); }
+ .brand > span, .workspace-label, .sidebar-note, .local-note, nav a > span:not(:first-child), .sidebar-bottom > a > span:last-child { display: none; }
+ .brand, nav a, .sidebar-bottom > a { justify-content: center; padding-inline: var(--espacio-2); }
+}
+@media (max-width: 650px) {
+ .sidebar { position: static; height: auto; padding: 0 var(--espacio-4); display: grid; grid-template-columns: 1fr auto; border-right: 0; border-bottom: var(--borde) solid var(--line); }
+ .brand, .menu-movil { align-self: center; margin-block: var(--espacio-2); }
+ .brand { height: calc(var(--barra-movil) - var(--espacio-4) - var(--borde)); padding: 0; }
+ .sidebar .menu-movil { display: inline-flex; }
+ .navegacion-movil { display: none; grid-column: 1 / -1; padding-bottom: var(--espacio-4); }
+ .menu-movil[aria-expanded="true"] + .navegacion-movil { display: flex; }
+ .workspace-label, .sidebar-note, .local-note { display: none; }
+ .topbar { margin-inline: var(--espacio-4); }
+ .page-footer { justify-content: center; flex-wrap: wrap; text-align: center; }
+ .acciones-secundarias { display: none; }
+ .acciones-movil { display: block; }
+ .result-actions { align-items: flex-start; }
+ .result-action-group { flex: 1; }
+ .source-visual-sequence .visual-canvas { flex-direction: column; }
+ .source-visual-sequence .visual-node + .visual-node::before { content: '↓'; left: var(--espacio-4); top: calc(-1 * var(--espacio-4)); }
+ .form-row { flex-direction: column; align-items: stretch; }
+}
+
+@media (max-width: 650px) {
+ .planner-mode-tabs, .planner-nav-left, .planner-nav-right { flex-wrap: wrap; }
+ .planner-date-picker-label { flex-wrap: wrap; max-width: 100%; }
+ .planner-nav-bar > * { min-width: 0; max-width: 100%; }
+}
+
+@media (max-width: 650px) {
+ .page-head { flex-direction: column; align-items: stretch; gap: var(--espacio-4); }
+ .head-actions { flex-wrap: wrap; }
+}

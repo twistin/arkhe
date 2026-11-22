@@ -89,7 +89,8 @@ export function renderPage() {
   })[active];
   document.title = `Arkhé · ${$('#section-name').textContent}`;
   main.className = 'content-enter';
-  main.innerHTML = dailyAgenda() + eventosCentro.panelEventosCentro() + ({
+  const propuestaAbierta = active === 'propuestas' && store.currentRun?.request.pedagogy;
+  main.innerHTML = (propuestaAbierta ? '' : dailyAgenda() + eventosCentro.panelEventosCentro()) + ({
     biblioteca: library,
     asistente: assistant,
     propuestas: proposals,
@@ -133,6 +134,18 @@ document.addEventListener('enjambre:render', renderPage);
 document.addEventListener('enjambre:navigate', event => {
   location.hash = event.detail;
 });
+const botonMenu = document.querySelector('.menu-movil');
+function cerrarMenu() {
+  if (botonMenu.getAttribute('aria-expanded') !== 'true') return;
+  botonMenu.setAttribute('aria-expanded', 'false');
+  botonMenu.focus();
+}
+botonMenu.addEventListener('click', () => {
+  botonMenu.setAttribute('aria-expanded', String(botonMenu.getAttribute('aria-expanded') !== 'true'));
+});
+document.addEventListener('keydown', evento => { if (evento.key === 'Escape') cerrarMenu(); });
+window.addEventListener('hashchange', cerrarMenu);
+document.addEventListener('click', evento => { if (evento.target.closest('[data-nav], .brand')) cerrarMenu(); });
 document.addEventListener('click', async event => {
   if (event.target.closest('.skip')) {
     event.preventDefault();

@@ -1,1 +1,10 @@
-/* Esta vista utiliza actualmente las reglas compartidas de base.css y components.css. */
+/* Ajustes: tarjetas legibles, como máximo dos columnas. */
+.settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-grid > .panel { min-width: 0; }
+.settings-grid .panel-header { flex-wrap: wrap; gap: var(--espacio-3); }
+.settings-grid .panel-header .button { max-width: 100%; white-space: normal; }
+.settings-grid .setting-row { display: flex; justify-content: space-between; align-items: start;
+ gap: var(--espacio-3); padding-block: var(--espacio-3); border-bottom: var(--borde) solid var(--line); }
+.setting-row > span { min-width: 0; overflow-wrap: anywhere; }
+.setting-row small { display: block; margin-top: var(--espacio-2); color: var(--muted); }
+@media (max-width: 650px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }

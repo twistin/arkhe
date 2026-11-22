@@ -1,0 +1,34 @@
+{
+  "prompt_version": "pedagogy:11",
+  "title": "Del pulso a la frase",
+  "sections": [
+    {
+      "title": "El pulso y la organización de la frase",
+      "key_points": [
+        "El pulso organiza el tiempo musical.",
+        "Los silencios mantienen la referencia del pulso."
+      ]
+    }
+  ],
+  "visualizations": [
+    {
+      "type": "sequence",
+      "title": "Del pulso a la frase · ejemplo sintético",
+      "items": [
+        {
+          "label": "Escuchar",
+          "detail": "Reconocer el pulso en un ejemplo creado para esta prueba."
+        },
+        {
+          "label": "Practicar",
+          "detail": "Marcar el pulso con palmas y alternar silencios."
+        },
+        {
+          "label": "Compartir",
+          "detail": "Explicar al grupo la organización de la frase."
+        }
+      ],
+      "caption": "Material sintético de prueba; no constituye una fuente documental."
+    }
+  ]
+}

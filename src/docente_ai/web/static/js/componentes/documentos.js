@@ -140,29 +140,22 @@ export function resultHTML(run) {
     `<button class="button small ghost" data-sources-run="${e(run.id)}">${icon('document')}`,
     `Anexo documental</button>`
   ].join('') : '';
+  const secundarios = [
+    `<button class="button small ghost" data-download="${e(run.id)}">${icon('download')}Guardar Markdown</button>`,
+    `<button class="button small ghost" data-copy-markdown="${e(run.id)}">${icon('document')}Copiar</button>`,
+    sourceControl
+  ].join('');
   const controls = [
-    `<div class="result-action-group">${studentControl}${presentationControl}${sourceControl}`,
-    [
-      `</div><div class="result-action-group"><button class="button small" data-download="${e(run.id)}">`
-    ].join(''),
-    [
-      `${icon('download')}Guardar Markdown</button><button class="button small ghost" data-copy-markdown="`
-    ].join(''),
-    [
-      `${e(run.id)}" title="Copiar texto en Markdown al portapapeles">${icon('document')}Copiar</button>`
-    ].join(''),
-    [
-      `${
-        isPedagogy ? [
-          `<button class="button small ghost" data-expand-proposal="${e(run.id)}">${icon('spark')}`,
-          `Ampliar</button>`,
-          `<button class="button small ghost" data-regenerate-proposal="${e(run.id)}" `,
-          `title="Crear una nueva propuesta a partir de esta">${icon('refresh')}Regenerar</button>`
-        ].join('') : ''
-      }`
-    ].join(''),
-    `<button class="icon-button danger" data-delete-run="${e(run.id)}`,
-    `" aria-label="Eliminar propuesta" title="Eliminar">${icon('trash')}</button></div>`
+    `<div class="result-action-group">${studentControl}${presentationControl}</div>`,
+    `<div class="acciones-secundarias">${secundarios}</div>`,
+    `<details class="acciones-mas"><summary class="button small">Más</summary><div class="acciones-desplegadas">`,
+    `<div class="acciones-movil">${secundarios}</div>`,
+    isPedagogy ? [
+      `<button class="button small ghost" data-expand-proposal="${e(run.id)}">${icon('spark')}Ampliar</button>`,
+      `<button class="button small ghost" data-regenerate-proposal="${e(run.id)}">${icon('refresh')}Regenerar</button>`
+    ].join('') : '',
+    `<button class="button danger eliminar-propuesta" data-delete-run="${e(run.id)}">`,
+    `${icon('trash')}Eliminar</button></div></details>`
   ].join('');
   const totalMinutes = plan ? plan.activities.reduce((sum, item) => sum + Number(item.minutes || 0), 0) : (
     context?.duration_minutes || 0);
@@ -295,7 +288,7 @@ export function resultHTML(run) {
   // se muestran como se generaron, sin mezclar formatos.
   const structured = Boolean(plan) && hasStructuredSections(run);
   const { notes, refsByClaim } = buildNotes(run);
-  const theoryHtml = structured ? teacherTheoryHTML(run, claims, refsByClaim) : '';
+  const theoryHtml = structured ? teacherTheoryHTML(run, claims, refsByClaim) : '<!--teoria-anterior-->';
 
   if (plan) {
     let elapsed = 0;
@@ -327,7 +320,7 @@ export function resultHTML(run) {
 
     const requirements = context.requirements || run.request?.requirements || [];
     const coverage = run.result?.coverage || [];
-    if (coverage.length || requirements.length) {
+    if (requirements.length) {
       const covMap = new Map(coverage.map(item => [item.requirement_id, item]));
       const reqMap = new Map(requirements.map(item => [item.id, item]));
       const allIds = [...new Set([...reqMap.keys(), ...covMap.keys()])];
@@ -488,12 +481,13 @@ export function resultHTML(run) {
     ].join('');
   }
 
+  const inicioTeoria = content.length;
   if (!structured) {
   content += [
     [
       `\n  <div class="pedagogy-block">\n    <div class="block-header">\n      <span class="block-num">`
     ].join(''),
-    `${plan ? '04' : '01'}</span>\n      <div>\n        <h3>`,
+    `${plan ? '02' : '01'}</span>\n      <div>\n        <h3>`,
     `${plan ? 'Guía teórica para impartir la sesión' : 'Respuesta y Análisis'}`,
     `</h3>\n        <p class="block-desc">Contenido desarrollado para recordar los `,
     `conceptos clave sin salir de la app.</p>\n      </div>\n    </div>\n    <div `,
@@ -549,6 +543,9 @@ export function resultHTML(run) {
     ].join('');
   }
   content += `</div></div>`;
+  if (plan) {
+    content = content.slice(0, inicioTeoria).replace('<!--teoria-anterior-->', content.slice(inicioTeoria));
+  }
   }
 
   if (hasGraphic) {

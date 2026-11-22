@@ -383,3 +383,20 @@ details.metadata form {
   text-align: center;
   min-height: 18px;
 }
+
+/* Biblioteca móvil: reservar espacio al título y permitir etiquetas completas. */
+@media (max-width: 650px) {
+ .folder-banner { flex-wrap: wrap; gap: var(--espacio-3); }
+ .folder-copy { flex-basis: calc(100% - var(--espacio-8) - var(--espacio-4)); }
+ .folder-banner > .button { margin-left: auto; }
+ .library-toolbar { flex-wrap: wrap; gap: var(--espacio-3); }
+ .library-toolbar .tabs { display: flex; flex-wrap: wrap; max-width: 100%; }
+ .library-toolbar .tabs > * { flex: 0 0 auto; white-space: normal; }
+ .source-row-wrap .source-row { min-width: 0; grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--espacio-3); padding: var(--espacio-3); }
+ .source-row .source-title { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+ .source-row .source-subtitle { overflow-wrap: anywhere; }
+ .source-row .source-area { grid-column: 2; }
+ .source-row > .status-badge, .source-row > .badge { grid-column: 2; justify-self: start; }
+ .source-row > svg { display: none; }
+}

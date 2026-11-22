@@ -1,3 +1,4 @@
+import { confirmar } from '../componentes/dialogo.js';
 import { api } from '../api.js';
 import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { queue, refresh } from '../componentes/trabajos.js';
@@ -9,14 +10,14 @@ import { draft, store, subjectName } from '../state.js';
 export function proposals() {
   const runs = store.state.runs.filter(r => r.kind === 'proposal');
   const groups = store.state.config.groups;
+  if (store.currentRun?.request.pedagogy) return [
+    `<button class="button ghost small" data-action="close-run">${icon('arrowleft')}Volver a mis propuestas</button>`,
+    resultHTML(store.currentRun)
+  ].join('');
   return header('TALLER DOCENTE', 'De las fuentes a la clase.',
       'Propuestas a tu medida, para revisar y hacer tuyas.', primary('Nueva propuesta', 'new-proposal',
         'plus')) +
-    (store.currentRun?.request.pedagogy ? [
-        `<button class="button ghost small" data-action="close-run">${icon('arrowleft')}`,
-        `Volver a mis propuestas</button>${resultHTML(store.currentRun)}`
-      ].join('') :
-      runs.length ? [
+    (runs.length ? [
         `<div class="library-summary"><span>${e(runs.length)} `,
         `${runs.length===1?'propuesta guardada':'propuestas guardadas'}`,
         [
@@ -289,7 +290,8 @@ function tarjetaPropuesta(r) {
 // Acciones y formularios de este módulo; delegación central en main.js.
 async function accionOpenDeleteRun({target}) {
   const runId = target.dataset.deleteRun;
-  if (!confirm('¿Estás seguro de que deseas eliminar esta propuesta del historial?')) return;
+  if (!await confirmar({titulo: 'Eliminar propuesta',
+    mensaje: '¿Deseas eliminar esta propuesta del historial?', accion: 'Eliminar', peligro: true})) return;
   target.disabled = true;
   await api('/runs/' + encodeURIComponent(runId) + '/delete', {});
   if (store.currentRun && store.currentRun.id === runId) store.currentRun = null;

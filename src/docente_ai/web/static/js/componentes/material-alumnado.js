@@ -1,3 +1,4 @@
+import { confirmar } from './dialogo.js';
 import { request, token, api } from '../api.js';
 import { switchEgyptTab, renderEgyptInfographic } from '../infografias/egipto.js';
 import { renderStudentInfographic } from '../infografias/musica.js';
@@ -440,12 +441,12 @@ export async function printStudentDocument(run) {
 
   if (unmet.length > 0) {
     const listStr = unmet.map(u => `• ${u.requirement_id}: ${u.falta || 'Pendiente'}`).join('\n');
-    const confirmed = window.confirm(
+    const confirmed = await confirmar({titulo: 'Imprimir material', accion: 'Imprimir', mensaje:
       'Esta propuesta no cumple todos los requisitos del profesor:\n\n' +
       listStr + '\n\n' +
       'El material del alumnado omite las secciones no resueltas.\n' +
       '¿Deseas imprimir de todos modos?'
-    );
+    });
     if (!confirmed) return;
   }
 

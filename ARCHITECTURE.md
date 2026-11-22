@@ -1228,3 +1228,34 @@ Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
 proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
 texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
 se repite la petición ni se guarda un resultado parcial como válido.
+
+### Auditoría reproducible de clases CSS
+
+`scripts/auditar_clases_css.py` compara las clases de `index.html` y los módulos JS
+(atributos, `className` y `classList.add/toggle/remove`) con los selectores de
+`static/style.css` y `static/css/`. Las clases calculadas se comprueban por prefijo.
+La constante `GANCHOS` explica individualmente las excepciones de comportamiento;
+`tests/test_css_clases.py` impide introducir clases sin regla ni justificación.
+
+Los esquemas documentados conservan su HTML `strong`/`span` y comparten estilos
+en guía, material del alumnado e impresión. El smoke conserva Egipto para impresión
+y utiliza la propuesta pedagogy:11 sintética solo en la guía abierta. Las pruebas de navegador usan un esquema
+sintético de `tests/fixtures/propuesta-secuencia.json`; capturan la propuesta abierta
+en ambos tamaños y el viewport móvil tras desplazarse. `confirmar()` resuelve una
+promesa a `true` exclusivamente mediante la acción afirmativa y restaura el diálogo
+anterior cuando lo hay. Las pruebas de consentimiento interceptan las peticiones y
+comprueban el rechazo ante cierres y fallos sin abrir conexiones de red.
+
+El planificador semanal del smoke recibe la misma fecha fija que la agenda y el navegador.
+Sus fichas se cargan exclusivamente desde fixtures temporales; cualquier verificación se
+realiza mediante el botón de la UI y registra la identidad y la fecha en esa copia.
+La guía de propuestas antiguas ocupa el bloque 02 antes de las actividades, conservando
+sus fuentes y su texto original. El marco histórico de Egipto admite texto, listas y objetos
+estructurados; se convierte a texto legible y se escapa antes de insertarlo en HTML.
+
+Las referencias aprobadas abarcan doce capturas existentes y tres nuevas: propuesta
+abierta en ambos perfiles y viewport móvil tras el desplazamiento. La impresión
+conserva Egipto y las cinco tarjetas 1A, 1B, 2, 3 y 4. `scripts/check_ui_local.py`
+permite limitar las actualizaciones con `--update-views`; el registro por captura,
+con dimensiones y motivo, está en `tests/ui_baseline/arkhe-diferencias.md`.
+La ejecución normal compara las capturas generadas con las referencias sin modificarlas.

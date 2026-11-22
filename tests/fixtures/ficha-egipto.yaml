@@ -1,0 +1,270 @@
+id: egipto
+tema: Música en el Antiguo Egipto
+periodo: Antigüedad
+verificado: false
+patrones:
+- egipto
+- egipcio
+- egipcios
+- egipcia
+- hathor
+- sistro
+- sistrum
+- menat
+- quironimia
+- nebamun
+- tutankamon
+- tutankamón
+infografia:
+  titulo: Marco histórico, funciones y organología del Antiguo Egipto
+  subtitulo: Láminas didácticas de contexto, funciones sociales, organología, quironimia
+    y fuentes de estudio
+  marco_historico:
+    periodo: Imperio Antiguo (c. 2686 a. C.) a época grecorromana (c. 30 a. C.)
+    eje_geografico: Río Nilo
+  funciones_sociales:
+  - funcion: Religiosa y Ritual
+    contexto: Culto en templos, himnos, procesiones
+    repertorio: Sacerdotisas y músicos del templo, ofrendas
+    divinidad: Hathor (música y danza) e Isis (protección)
+  - funcion: Funeraria
+    contexto: Acompañamiento en el viaje al Más Allá
+    repertorio: Cantos de enterramiento, honra y renacimiento del difunto
+    divinidad: Ojo de Horus / Osiris
+  - funcion: Cortesana y Festiva
+    contexto: Banquetes, recepciones y palacios de la élite
+    repertorio: Piezas instrumentales, danza, entretenimiento de prestigio
+    divinidad: Flor de Loto / Realeza
+  - funcion: Popular y Laboral
+    contexto: Faenas agrícolas, talleres, remeros en el Nilo
+    repertorio: Canciones rítmicas de trabajo para coordinar el esfuerzo, coplas populares
+    divinidad: Vida cotidiana y trabajo
+  organologia:
+  - familia: Cordófonos (Cuerdas pulsadas)
+    instrumentos: Arpa arqueada, Laúd (mástil largo), Lira (en U)
+    materiales: Cajas de madera, tripas o fibras vegetales
+    contexto: Ámbitos cortesanos, recepciones íntimas y acompañamiento poético
+  - familia: Aerófonos (Viento y aire)
+    instrumentos: Flautas rectas, Clarinetes dobles (lengüeta), Trompetas (bronce)
+    materiales: Caña, madera labrada y metal
+    contexto: Procesiones, ceremonias solemnes y ámbito militar
+  - familia: Percusión e Idiófonos (Agitados / percutidos)
+    instrumentos: Sistros (anillas de metal), Collar Menat, Tambores, Crótalos
+    materiales: Bronce, fayenza, parches de cuero y madera
+    contexto: Rituales sagrados de Hathor, marcación de danza y pulso
+  fuentes_e_iconografia:
+  - 'Práctica de conjunto: Solistas íntimos (arpa y canto), pequeños conjuntos de
+    cámara y conjuntos para la danza (Tumba de Nebamun, c. 1350 a. C.).'
+  - 'Quironimia: Sistema de dirección mediante gestos manuales del cantor/director
+    que indicaba alturas y contorno melódico.'
+  - 'Fuentes de estudio: Iconografía (murales y relieves), Textos (himnos e inscripciones),
+    Arqueología musical (instrumentos en tumbas) y Comparación etnomusicológica.'
+conceptos:
+- termino: Sistrum (Sistro)
+  categoria: RITUAL
+  definicion: Instrumento sagrado de percusión con marco metálico y varillas sonajas,
+    consagrado al culto de Hathor para ahuyentar las fuerzas del caos.
+- termino: Menat
+  categoria: RITUAL
+  definicion: Collar ceremonial con cuentas y contrapeso pectoral que las sacerdotisas
+    de Hathor agitaban produciendo un suave tintineo purificador.
+- termino: Quironimia
+  categoria: DIRECCIÓN
+  definicion: Sistema de dirección musical mediante gestos de manos, dedos y cuerpo
+    que el cantor/director hacía a los instrumentistas para guiar melodía y ritmo.
+- termino: Arpa Arqueada
+  categoria: CORDÓFONO
+  definicion: Principal cordófono del Antiguo Egipto, con cuerpo curvo de madera y
+    cuerdas tensadas tañidas por solistas en la corte, banquetes y templos.
+- termino: Clarinete Doble
+  categoria: AERÓFONO
+  definicion: Aerófono compuesto por dos tubos paralelos de caña provistos de lengüetas
+    batientes, con sonido penetrante usado en procesiones y danzas.
+- termino: Canto Ritual
+  categoria: LITURGIA
+  definicion: Monodia vocal entonada en templos y ritos funerarios, concebida como
+    puente directo de comunicación entre el ser humano y las divinidades.
+- termino: Iconografía Musical
+  categoria: ICONOGRAFÍA
+  definicion: Estudio sistemático de las fuentes visuales (frescos de tumbas como
+    la de Nebamun y relieves en templos) para reconstruir la práctica musical.
+- termino: Arqueología Musical
+  categoria: MÉTODO
+  definicion: Análisis científico de los instrumentos materiales conservados en tumbas
+    secas para deducir acústica histórica, materiales y afinaciones.
+tareas_adicionales_casa:
+- id: actividad_1
+  tag: FUNCIONES
+  titulo: Diferenciación de usos rituales y festivos
+  objetivo: Contrastar el papel de la música en el culto sagrado frente a los banquetes
+    cortesanos.
+  instrucciones:
+  - Completar un cuadro analítico comparando los espacios (templo vs. palacio) y los
+    instrumentos utilizados.
+  - Explicar qué significaba que una diosa como Hathor fuese señora de la música y
+    la danza.
+- id: actividad_2
+  tag: ORGANOLOGÍA
+  titulo: Clasificación de las tres familias de instrumentos
+  objetivo: Dominar la organología instrumental del Antiguo Egipto.
+  instrucciones:
+  - 'Nombrar y describir tres instrumentos de cada familia: cordófonos, aerófonos,
+    percusión e idiófonos.'
+  - Indicar con qué materiales se construía cada uno y cuál era su contexto de uso
+    habitual.
+- id: actividad_3
+  tag: SIMBOLOGÍA
+  titulo: El sistrum y el culto sagrado en el templo
+  objetivo: Comprender la relación entre timbre metálico, rito y protección divina.
+  instrucciones:
+  - ¿Qué papel crees que tenía el sistrum en las ceremonias religiosas? ¿Por qué?
+  - Relacionar el sonido de las anillas sonajas con la protección contra el caos y
+    las fuerzas malignas.
+- id: actividad_4
+  tag: ICONOGRAFÍA
+  titulo: Análisis del Fresco de la Tumba de Nebamun (c. 1350 a. C.)
+  objetivo: Extraer información musical a partir de representaciones pictóricas directas.
+  instrucciones:
+  - ¿Cómo sabemos que la música acompañaba a la danza en el Antiguo Egipto a partir
+    de las imágenes?
+  - Identificar los gestos de las manos de los músicos (quironimia) y la disposición
+    de las bailarinas.
+- id: actividad_5
+  tag: INVESTIGACIÓN
+  titulo: El enigma de la ausencia de partituras completas
+  objetivo: Analizar el método histórico-musicológico de aproximación a civilizaciones
+    antiguas.
+  instrucciones:
+  - ¿Por qué no conservamos partituras completas de la música egipcia?
+  - Explicar cómo se combinan la iconografía, los textos, la arqueología y la comparación.
+- id: actividad_6
+  tag: ARQUEOLOGÍA
+  titulo: Hallazgos arqueológicos y reconstrucción sonora
+  objetivo: Valorar qué aporta el descubrimiento material de instrumentos en tumbas.
+  instrucciones:
+  - ¿Qué información nueva crees que podría aportar un hallazgo arqueológico de un
+    instrumento musical? Razona tu respuesta.
+  - Mencionar posibles datos sobre maderas, afinación, orificios tonales y técnicas
+    constructivas.
+bibliografia:
+- autor: Marcelle Duchesne-Guillemin
+  titulo: Music in Ancient Mesopotamia and Egypt
+  editorial: World of Music / Garland
+  anio: 1981
+- autor: J. Peter Burkholder & Claude V. Palisca
+  titulo: Norton Anthology of Western Music (Ancient to Baroque)
+  editorial: W. W. Norton
+  anio: 2014
+- autor: Enrico Fubini
+  titulo: 'Historia de la estética musical: desde la Antigüedad hasta el siglo XX'
+  editorial: Alianza Música
+  anio: 1988
+- autor: Iconografía y textos de las tumbas de Nebamun, Ti y Tutankamón
+  titulo: Iconografía y registros arqueológicos
+  editorial: Museo Británico (Londres) / Museo de El Cairo
+  anio: null
+audiciones:
+- index: 1A
+  composer: Michael Levy
+  title: Ancient Harps of Kemet
+  subtitle: Arpa arqueada · Recreación tímbrica e improvisación moderna (2011)
+  performer: Michael Levy (arpa arqueada de tipo arcaico)
+  anthology: Reconstrucción organológica / Arqueomusicología experimental
+  links:
+  - label: Escuchar en YouTube (Levy – Ancient Harps of Kemet)
+    url: https://www.youtube.com/watch?v=mqxB34z4tyw
+  teacher_note: 'No es una pieza transmitida desde el Egipto faraónico: es una improvisación
+    moderna sobre un arpa arqueada de tipo arcaico. Resulta útil para que el alumnado
+    escuche un modelo de sonoridad próximo a la iconografía y para plantear cómo se
+    reconstruye un paisaje sonoro cuando faltan partituras.'
+  points:
+  - El ataque de la cuerda pulsada y la resonancia corta del instrumento.
+  - La ausencia de progresiones armónicas funcionales propias de la tonalidad moderna.
+  - La repetición y variación de células breves como recurso para construir continuidad.
+  - La diferencia entre escuchar el timbre de un instrumento reconstruido y afirmar
+    que conocemos la música original.
+- index: 1B
+  composer: Michael Levy
+  title: Reconstructed Ancient Egyptian Melody
+  subtitle: Arreglo para lira de propuesta reconstructiva vinculada a escena de banquete
+    tebano
+  performer: Michael Levy (lira; melodía basada en De Organographia y flauta vertical)
+  anthology: Escena de banquete tebano / Ensemble De Organographia
+  links:
+  - label: Escuchar en YouTube (Levy – Reconstructed Melody)
+    url: https://www.youtube.com/watch?v=nBmWXmn11YE
+  teacher_note: Levy explica que tomó la melodía de De Organographia y que la escala
+    se relacionó con una flauta vertical egipcia conservada. La utilidad didáctica
+    está en observar el procedimiento de reconstrucción, no en tomar el resultado
+    como una transcripción segura de 1400 a. C.
+  points:
+  - 'El perfil melódico: movimiento conjunto, fórmulas breves y clara sensación modal.'
+  - La repetición ornamental y la ausencia de una dirección armónica tonal fuerte.
+  - Cómo una fuente iconográfica puede convertirse en hipótesis sonora.
+  - Qué partes de lo que oímos son dato arqueológico y cuáles son decisión del intérprete
+    moderno.
+- index: '2'
+  composer: De Organographia
+  title: Isis Sistrum Rhythm, after Apuleius
+  subtitle: Reconstrucción breve de ritmo ritual de sistro (0:31) a partir de Apuleyo
+    (época romana)
+  performer: Ensemble De Organographia (Music of the Ancient Sumerians, Egyptians
+    & Greeks)
+  anthology: Apuleyo (Metamorfosis) / Culto de Isis y Hathor
+  links:
+  - label: Escuchar en YouTube (De Organographia – Isis Sistrum Rhythm)
+    url: https://www.youtube.com/watch?v=599YEae4DYA
+  teacher_note: 'Sustitución más segura para el aula: reconstruye un ritmo de sistro
+    asociado a Isis a partir de Apuleyo, permitiendo trabajar el instrumento y su
+    función ritual sin presentar como auténtica una melodía no conservada.'
+  points:
+  - El timbre metálico y brillante del sistro (sejem/sesheshet) producido por el movimiento
+    de sus varillas móviles.
+  - La función del pulso y del gesto repetido más que el desarrollo de una melodía.
+  - La relación del sistro y el menat con el culto ritual y divinidades como Hathor
+    e Isis.
+  - La diferencia entre un ritmo reconstruido desde una fuente literaria tardía y
+    una música faraónica conservada.
+- index: '3'
+  composer: Descarte metodológico razonado
+  title: Canto colectivo de labor (Descartada deliberadamente)
+  subtitle: Módulo de análisis crítico de fuentes iconográficas en lugar de audición
+    especulativa
+  performer: 'Sin grabación musical: rigor epistemológico en el aula'
+  anthology: Escenas parietales de trabajo agrícola y navegación (Tumbas del Reino
+    Antiguo y Nuevo)
+  links: []
+  teacher_note: 'Descartada como audición: existen escenas y textos que sugieren canto
+    durante el trabajo, pero no conservamos melodía ni ritmo que permitan identificar
+    con rigor un ejemplo faraónico. Se trabaja en el aula como análisis crítico de
+    fuentes iconográficas.'
+  points:
+  - Observar una escena parietal de trabajo colectivo (siega, molienda o remeros en
+    el Nilo).
+  - Describir qué información objetiva aporta la imagen y separar lo que sabemos de
+    lo que inferimos.
+  - Comprender por qué la ausencia de notación exige cautela metodológica frente a
+    audiciones especulativas.
+- index: '4'
+  composer: Grabación histórica BBC (1939)
+  title: King Tutankhamun's Trumpets (Trompetas de Tutankamón)
+  subtitle: Instrumentos originales (c. 1323 a. C.); interpretación de James Tappern
+    (El Cairo)
+  performer: James Tappern (trompetista militar), retransmisión oficial BBC El Cairo
+    (1939)
+  anthology: Tumba KV62 de Tutankamón / Museo de El Cairo / BBC & Society of Antiquaries
+  links:
+  - label: Escuchar en YouTube (King Tutankhamun's Trumpets – Grabación BBC 1939)
+    url: https://www.youtube.com/watch?v=Qt9AyV3hnlc
+  - label: BBC Ghost Music (Documental sobre las trompetas)
+    url: https://www.bbc.co.uk/programmes/b010dp0s
+  teacher_note: 'Audición más excepcional del conjunto: en 1939 se hicieron sonar
+    dos trompetas auténticas de la tumba de Tutankamón. Documenta el sonido posible
+    de esos objetos, pero con técnica militar moderna del siglo XX y boquilla adaptada.'
+  points:
+  - El timbre directo, metálico y de gran proyección al aire libre.
+  - La limitada disponibilidad de alturas sonoras, propia de un tubo natural sin válvulas
+    ni llaves.
+  - La emisión de sonidos relacionados con la serie de armónicos naturales.
+  - La diferencia crucial entre hacer sonar un instrumento antiguo y reconstruir su
+    práctica musical original.

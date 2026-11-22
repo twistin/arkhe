@@ -33,6 +33,8 @@ def main():
             "diario",
             "ajustes",
             "impresion",
+            "propuesta-abierta",
+            "propuesta-desplazada",
         ],
         help="Actualizar solo las referencias indicadas.",
     )

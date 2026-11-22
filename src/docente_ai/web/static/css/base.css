@@ -200,3 +200,9 @@ main {
   outline: none;
 }
 #generation-indicator{font-size:12px;line-height:1.4;color:var(--ink);max-width:460px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);}
+
+.navegacion-movil { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sidebar .menu-movil { display: none; }
+.skip { position: absolute; clip-path: inset(50%); width: var(--borde); height: var(--borde); overflow: hidden; white-space: nowrap; }
+.skip:focus { clip-path: none; width: auto; height: auto; top: var(--espacio-2); left: var(--espacio-2); z-index: 100; padding: var(--espacio-3); background: var(--ink); color: var(--white); }
+.page-footer { display: flex; justify-content: space-between; gap: var(--espacio-4); padding: var(--espacio-6); color: var(--muted); font-size: var(--texto-pequeno); border-top: var(--borde) solid var(--line); }

@@ -13,6 +13,17 @@ export function switchEgyptTab(btn, tabId) {
   if (p2) p2.style.display = tabId === 'egypt-page-2' ? 'block' : 'none';
 }
 
+// Las fichas admiten marco histórico como texto, lista u objeto estructurado.
+function textoMarco(valor) {
+  if (valor == null) return '';
+  if (Array.isArray(valor)) return valor.map(textoMarco).filter(Boolean).join(' · ');
+  if (typeof valor === 'object') return Object.entries(valor).map(([clave, dato]) => {
+    const texto = textoMarco(dato);
+    return texto ? `${clave.replaceAll('_', ' ')}: ${texto}` : '';
+  }).filter(Boolean).join(' · ');
+  return String(valor);
+}
+
 export function renderEgyptInfographic(run) {
   const ficha = run?.ficha;
   const infog = ficha?.infografia;
@@ -53,7 +64,7 @@ export function renderEgyptInfographic(run) {
       '        <div><h3>Marco contextual</h3></div>',
       '      </div>',
       '      <div class="egypt-hist-body">',
-      marcoList.map(p => `        <p>${e(p)}</p>`).join('\n'),
+      marcoList.map(p => `        <p>${e(textoMarco(p))}</p>`).join('\n'),
       '      </div>',
       '    </section>'
     ].join('\n') : '',

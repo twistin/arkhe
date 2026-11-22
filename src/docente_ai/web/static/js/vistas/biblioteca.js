@@ -1,3 +1,4 @@
+import { confirmar } from '../componentes/dialogo.js';
 import { request, token, api } from '../api.js';
 import { queue, refresh } from '../componentes/trabajos.js';
 import {
@@ -422,10 +423,10 @@ async function accionOpenDocument({target}) {
 
 async function accionOpenDeleteDocument({target}) {
   const docId = target.dataset.deleteDocument;
-  if (!confirm(
+  if (!await confirmar({titulo: 'Eliminar documento', accion: 'Eliminar', peligro: true, mensaje:
       '¿Estás seguro de que deseas eliminar este documento de tu biblioteca? Se ' +
         'eliminarán todas sus versiones y fragmentos procesados.'
-    )) return;
+    })) return;
   target.disabled = true;
   await api('/documents/' + encodeURIComponent(docId) + '/delete', {});
   if (dialog.open) dialog.close();
@@ -546,7 +547,8 @@ async function accionBatchClassifyBibliography() {
       toast('No hay documentos sin clasificar en la biblioteca.');
       return;
     }
-    if (!confirm(`¿Deseas clasificar como bibliografía los ${unclassified.length} documentos pendientes?`)) {
+    if (!await confirmar({titulo: 'Clasificar bibliografía',
+      mensaje: `¿Deseas clasificar como bibliografía los ${unclassified.length} documentos pendientes?`})) {
       return;
     }
     idsToClassify = unclassified.map(d => d.id);

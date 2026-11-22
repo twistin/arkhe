@@ -476,3 +476,27 @@
     display: none !important;
   }
 }
+
+@media print {
+ .source-visual { break-inside: avoid; background: var(--white); }
+ .visual-node strong { display: block; font-weight: var(--peso-fuerte); }
+ .visual-node span { display: block; }
+ .source-visual-sequence .visual-canvas { display: flex; flex-direction: row; }
+ .visual-node { box-shadow: none; }
+ .menu-movil, .page-footer { display: none !important; }
+}
+
+@media print and (max-width: 650px) {
+ .student-resources-grid, .student-content-grid, .student-activities,
+ .student-section-grid { grid-template-columns: minmax(0, 1fr); }
+ .source-visual-sequence .visual-canvas { flex-direction: column; }
+ .source-visual-sequence .visual-node + .visual-node::before { content: '↓'; left: var(--espacio-4); top: calc(-1 * var(--espacio-4)); }
+}
+
+@media print and (max-width: 650px) {
+ .student-handout .concept-grid, .student-handout .listening-grid,
+ .student-handout .assignment-grid, .student-handout .sources-pills-list {
+  grid-template-columns: minmax(0, 1fr) !important;
+ }
+ .student-handout, .student-handout > * { min-width: 0; overflow-wrap: anywhere; }
+}

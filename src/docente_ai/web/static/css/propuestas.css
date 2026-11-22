@@ -98,3 +98,21 @@
   width: 14px;
   height: 14px;
 }
+
+.result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3); }
+.acciones-secundarias, .result-action-group { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.acciones-mas { position: relative; }
+.acciones-mas summary { list-style: none; cursor: pointer; }
+.acciones-desplegadas { position: absolute; right: 0; z-index: 10; min-width: max-content; padding: var(--espacio-2); background: var(--white); border: var(--borde) solid var(--line); border-radius: var(--radio); box-shadow: var(--shadow-md); }
+.acciones-desplegadas > button, .acciones-movil > button { display: flex; width: 100%; }
+.acciones-movil { display: none; }
+.eliminar-propuesta { color: var(--danger); border-top: var(--borde) solid var(--line); margin-top: var(--espacio-3); }
+
+/* La actividad es una tarjeta; su cabecera solo aporta jerarquía tipográfica. */
+.step-card-header { border: 0; background: transparent; border-radius: 0;
+ padding: 0; margin: 0 0 var(--espacio-3); }
+
+/* Separar la comprobación de indicaciones de la decisión del profesor. */
+.quality-block { margin-block: var(--espacio-6); }
+.result .review-actions { margin-top: var(--espacio-6); padding-top: var(--espacio-4);
+ border-top: var(--borde) solid var(--line); }
