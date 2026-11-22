@@ -15,4 +15,7 @@ generation:
   num_ctx: 4096
   max_output_tokens: 512
   context_margin: 256
+  # Máximo de lotes de relevancia simultáneos con proveedores remotos (1–16).
+  # Ollama siempre ejecuta sus lotes secuencialmente.
+  rerank_parallelism: 4
   think: false

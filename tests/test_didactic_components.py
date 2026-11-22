@@ -761,4 +761,78 @@ def test_fichas_coherencia_periodo_y_exclusion():
     assert f_excluida is None
 
 
+def test_linea_temporal_barroco_no_incluye_aristoteles_desde_fuente():
+    """Una mención tangencial de Aristóteles en un libro sobre el Barroco no debe generar línea temporal griega."""
+    evidencia_bukofzer = [{
+        'metadata': {'title': 'The music in baroque era', 'authors': ['Manfred M. Bukofzer']},
+        'text': 'Aristóteles and French tragédie lyrique under Louis XIV and Louis XV.',
+    }]
+    res = resolver_componente_didactico(
+        'linea_temporal',
+        {},
+        evidence=evidencia_bukofzer,
+        topic='Barroco musical en la Francia de Luis XIV y Luis XV',
+    )
+    assert res['estado'] == 'descartado'
+    assert 'No se han encontrado' in res['motivo_descarte']
 
+    # Incluso sin topic ni subject explícitos, el título barroco de la evidencia descarta el componente
+    res_sin_topic = resolver_componente_didactico(
+        'linea_temporal',
+        {},
+        evidence=evidencia_bukofzer,
+    )
+    assert res_sin_topic['estado'] == 'descartado'
+
+    # El parámetro periodo='Barroco' también descarta menciones incidentales a Aristóteles
+    res_periodo = resolver_componente_didactico(
+        'linea_temporal',
+        {},
+        evidence=[{
+            'metadata': {'title': 'Tratadistas franceses', 'authors': ['Autor']},
+            'text': 'Referencia puntual a Aristóteles.',
+        }],
+        topic='La corte francesa',
+        periodo='Barroco',
+    )
+    assert res_periodo['estado'] == 'descartado'
+
+    # Un tema explícito de Grecia Antigua sí conserva a Aristóteles y los tratadistas griegos
+    res_grecia = resolver_componente_didactico(
+        'linea_temporal',
+        {},
+        evidence=[{
+            'metadata': {'title': 'Política', 'authors': ['Aristóteles']},
+            'text': 'Aristóteles analiza la función ética y catártica de la música.',
+        }],
+        topic='Música en la Grecia Antigua',
+    )
+    assert res_grecia['estado'] == 'cumplido'
+    assert any('Aristóteles' in h['autor'] for h in res_grecia['hitos'])
+
+
+def test_fichas_no_confunde_luis_xv_con_siglo_xv(tmp_path, monkeypatch):
+    """Comprueba que una ficha del siglo XV con patrón 'xv' no se activa con 'Luis XV' ni 'siglo XVI'."""
+    from docente_ai.teaching.fichas import listar_fichas_aplicables
+
+    fichas_dir = tmp_path / 'fichas'
+    fichas_dir.mkdir()
+    (fichas_dir / 'polifonia_xv_test.yaml').write_text(
+        "id: polifonia_xv_test\n"
+        "tema: Polifonía del siglo XV\n"
+        "periodo: Siglo XV\n"
+        "patrones:\n"
+        "  - xv\n"
+        "  - misa cíclica\n",
+        encoding='utf-8',
+    )
+    vacio_dir = tmp_path / 'vacio'
+    vacio_dir.mkdir()
+    monkeypatch.setattr('docente_ai.teaching.fichas.FICHAS_DEFAULT_DIR', vacio_dir)
+    monkeypatch.setattr('docente_ai.teaching.fichas.FICHAS_CONFIG_DIR', fichas_dir)
+
+    assert listar_fichas_aplicables("Barroco musical en la Francia de Luis XIV y Luis XV", directory=fichas_dir) == []
+    assert listar_fichas_aplicables("La corte de Luis XV", directory=fichas_dir) == []
+    assert listar_fichas_aplicables("La polifonía en el siglo XVI", directory=fichas_dir) == []
+    res_xv = listar_fichas_aplicables("Polifonía del siglo XV", directory=fichas_dir)
+    assert [f['id'] for f in res_xv] == ['polifonia_xv_test']

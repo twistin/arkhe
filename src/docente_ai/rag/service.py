@@ -180,6 +180,30 @@ def citation(meta, locator):
     return f"{author}, {year}, {location}. {meta['title']}"
 
 
+class EmbeddingsConsultaEnBloque:
+    """Calcula una vez las consultas previstas, sin eludir la búsqueda autorizada."""
+
+    def __init__(self, embedder, queries):
+        self.embedder = embedder
+        self.queries = list(dict.fromkeys(queries))
+        self.vectors = None
+        self.calls = 0
+
+    def __getattr__(self, name):
+        return getattr(self.embedder, name)
+
+    def embed(self, texts, *, query=False):
+        if not query or any(text not in self.queries for text in texts):
+            raise ValueError('Consulta no prevista en el bloque de embeddings.')
+        if self.vectors is None:
+            self.calls += 1
+            vectors = self.embedder.embed(self.queries, query=True)
+            if len(vectors) != len(self.queries):
+                raise ValueError('El proveedor no devolvió todos los vectores de consulta.')
+            self.vectors = dict(zip(self.queries, vectors))
+        return [self.vectors[text] for text in texts]
+
+
 def search(db: Path, settings: RagSettings, embedder, query: str, *, subject: str,
            category='documental', document_ids=None, top_k=6, max_distance=None, query_variants=None) -> dict:
     if not isinstance(query, str) or not query.strip():

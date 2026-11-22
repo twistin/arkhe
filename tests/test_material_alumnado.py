@@ -300,3 +300,10 @@ def test_audiciones_en_fichas_polifonia_y_egipto():
     assert any('Tutankhamun' in a.get('title', '') for a in auds_egypt)
 
 
+def test_audiciones_js_no_confunde_luis_xv_ni_periodos_posteriores():
+    """Verifica que audiciones.js incluye la guarda de periodos incompatibles y exige siglo para 'xv'."""
+    aud_js = Path('src/docente_ai/web/static/js/componentes/audiciones.js').read_text(encoding='utf-8')
+    assert 'POLYPHONY_XV_INCOMPATIBLE_REGEX' in aud_js
+    assert '(?:siglo\\\\s+)?xv' not in aud_js
+    assert 'luis\\\\s+x[iv]+' in aud_js
+

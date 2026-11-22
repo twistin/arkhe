@@ -64,7 +64,14 @@ export function runStatsPanel() {
 export function providerSettingsPanel() {
   const info = store.state.provider_info || {},
     presets = store.state.provider_presets || {},
-    current = store.state.generation_provider || 'ollama';
+    current = store.state.generation_provider || 'ollama',
+    activeModel = info.model || store.state.generation_model || '',
+    presetFmt = presets[current]?.models?.[activeModel] ?? presets[current]?.response_format ?? '',
+    selectedFmt = info.response_format && info.response_format !== presetFmt ? info.response_format : '',
+    defaultFmtLabel = presetFmt ? `Usar capacidad del preset (${presetFmt})` : 'Usar capacidad del preset',
+    modelChoices = current === 'ollama' ?
+      (store.modelStatus?.ollama_models || []) :
+      Object.keys(presets[current]?.models || {});
   return [
     `<section class="panel"><div class="panel-header"><h2>Motor de IA</h2><button `,
     [
@@ -84,7 +91,7 @@ export function providerSettingsPanel() {
     `" required list="provider-models"><datalist id="provider-models">`,
     [
       `${
-        Object.keys(presets[current]?.models || {}).map(m => `<option value="${e(m)}">`).join('')
+        modelChoices.map(m => `<option value="${e(m)}">`).join('')
       }`
     ].join(''),
     `</datalist></div><div class="field custom-only" ${current!=='custom'?'hidden':''}`,
@@ -104,11 +111,11 @@ export function providerSettingsPanel() {
     [
       `${
         [
-          ['', 'Usar capacidad del preset'],
+          ['', defaultFmtLabel],
           ['none', 'Sin response_format'],
           ['json_object', 'JSON object'],
           ['json_schema', 'JSON schema']
-        ].map(([key, label]) => option(key, label, '')).join('')
+        ].map(([key, label]) => option(key, label, selectedFmt)).join('')
       }`
     ].join(''),
     `</select></div><div class="field"><label class="label" for="model-embeddings">`,
@@ -325,7 +332,19 @@ export const events = {
       const form = event.target.closest('form');
       const preset = store.state.provider_presets[event.target.value];
       const isDS = preset.transport !== 'ollama';
-      form.elements.generation.value = Object.keys(preset.models)[0] || '';
+      const models = isDS ? Object.keys(preset.models || {}) : (store.modelStatus?.ollama_models || []);
+      form.elements.generation.value = models[0] || '';
+      const datalist = form.querySelector('#provider-models');
+      if (datalist) datalist.innerHTML = models.map(m => `<option value="${e(m)}">`).join('');
+      const formatSelect = form.elements.response_format;
+      if (formatSelect) {
+        formatSelect.value = '';
+        if (formatSelect.options[0]) {
+          formatSelect.options[0].textContent = preset.response_format ?
+            `Usar capacidad del preset (${preset.response_format})` :
+            'Usar capacidad del preset';
+        }
+      }
       form.elements.base_url.value = preset.base_url;
       form.querySelectorAll('.custom-only').forEach(el => el.hidden = event.target.value !== 'custom');
       form.querySelectorAll('.remote-only').forEach(el => el.hidden = !isDS);

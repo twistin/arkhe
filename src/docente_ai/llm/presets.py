@@ -9,6 +9,10 @@ PRESETS = {
     'mistral': {'name': 'Mistral', 'transport': 'openai', 'streaming': True, 'base_url': 'https://api.eu.mistral.ai/v1',
                 'data_residency': 'ue', 'secret_name': 'mistral_api_key', 'response_format': 'json_schema',
                 'models': {'mistral-small-latest': 'json_schema', 'mistral-large-latest': 'json_schema'}},
+    'gemini': {'name': 'Gemini', 'transport': 'openai', 'streaming': False,
+               'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai',
+               'data_residency': 'desconocida', 'secret_name': 'gemini_api_key', 'response_format': 'json_object',
+               'models': {'gemini-3.8-flash': 'json_object', 'gemini-3.6-flash': 'json_object', 'gemini-3.5-flash': 'json_object'}},
     'custom': {'name': 'Endpoint personalizado', 'transport': 'openai', 'streaming': False, 'base_url': '',
                'data_residency': 'desconocida', 'secret_name': 'custom_api_key', 'response_format': 'none', 'models': {}},
 }

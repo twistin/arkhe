@@ -37,7 +37,9 @@ def test_run_eval_never_writes_to_real_docente_sqlite3(tmp_path, monkeypatch):
     # Redirigir ROOT en run_eval para apuntar a tmp_path
     import shutil
     import scripts.run_eval as re_mod
-    shutil.copytree(ROOT / "config", tmp_path / "config")
+    (tmp_path / "config").mkdir()
+    for ejemplo in (ROOT / "config").glob("*.example.yaml"):
+        shutil.copy2(ejemplo, tmp_path / "config" / ejemplo.name)
     monkeypatch.setattr(re_mod, "ROOT", tmp_path)
     monkeypatch.setattr(re_mod, "CASES_DIR", ROOT / "eval" / "casos")
     monkeypatch.setattr(re_mod, "RESULTS_BASE_DIR", tmp_path / "eval" / "resultados")
@@ -115,3 +117,30 @@ def test_run_single_case_uses_provided_db_path_strictly(tmp_path):
     assert len(runs) == 1
     assert runs[0][0] == result["id"]
 
+
+
+def test_cuatro_casos_offline_generan_borradores_con_relevancia(tmp_path, monkeypatch):
+    """El banco temporal recorre búsqueda, relevancia y generación sin red."""
+    import json
+    import shutil
+    import scripts.run_eval as evaluacion
+
+    (tmp_path / 'config').mkdir()
+    for ejemplo in (ROOT / 'config').glob('*.example.yaml'):
+        shutil.copy2(ejemplo, tmp_path / 'config' / ejemplo.name)
+    monkeypatch.setattr(evaluacion, 'ROOT', tmp_path)
+    monkeypatch.setattr(evaluacion, 'RESULTS_BASE_DIR', tmp_path / 'eval' / 'resultados')
+    resultados = evaluacion.run_benchmark(offline=True, date_str='regresion-offline')
+    assert len(resultados) == 4
+    assert {item['status'] for item in resultados} == {'draft'}
+    for item in resultados:
+        run = json.loads((tmp_path / item['dir'] / 'run_result.json').read_text(encoding='utf-8'))
+        assert run['metrics']['retrieval_selected_count'] > 0
+        assert run['metrics']['embedding_calls'] == 1
+        assert run['metrics']['rerank_calls'] > 0
+        assert run['metrics']['retrieval_ranking']['batches'] > 0
+        assert run['metrics']['stage_seconds']['generation']
+        assert run['metrics']['attempts'][-1]['error_type'] is None
+        assert run['evidence']
+        assert all(source['metadata']['origin'] == 'bibliografia' for source in run['evidence'])
+        assert all(source['metadata']['document_type'] == 'texto_prueba' for source in run['evidence'])

@@ -1,9 +1,20 @@
 import { e } from '../ui.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
 
+const POLYPHONY_XV_COMPOSERS_REGEX = /\b(?:ockeghem|du\s*fay|dufay|binchois|busnois)\b/i;
+
+const POLYPHONY_XV_INCOMPATIBLE_REGEX = new RegExp(
+  '\\b(?:(?:siglo|s\\.)\\s*(?:xvi|xvii|xviii|xix|xx|xxi|16|17|18|19|20|21)|' +
+  '(?:16|17|18|19|20)th\\s+century|barroc[oa]s?|rococ[oó]|clasicismo|romanticismo|' +
+  'impresionismo|contempor[aá]ne[oa]s?|luis\\s+x[iv]+|louis\\s+x[iv]+|lully|rameau|' +
+  'couperin|monteverdi|bach|vivaldi|h[aä]ndel|mozart|haydn|beethoven|palestrina|' +
+  'victoria|lassus)\\b',
+  'i'
+);
+
 const POLYPHONY_REGEX = new RegExp(
-  '\\b(?:(?:siglo\\s+)?xv|ockeghem|du\\s*fay|dufay|binchois|busnois|cantus\\s+firmus|' +
-  'formes\\s+fixes|paráfrasis|parafrasis|parodia|misa\\s+cíclica|misa\\s+ciclica)\\b',
+  '\\b(?:(?:siglo|s\\.)\\s*xv|siglo\\s+15|15th\\s+century|quattrocento|ockeghem|' +
+  'du\\s*fay|dufay|binchois|busnois|formes\\s+fixes|misa\\s+c[ií]clica)\\b',
   'i'
 );
 
@@ -11,6 +22,9 @@ export function is15thCenturyPolyphony(run) {
   const q = `${run.display_title || ''} ${run.request?.question || ''}`;
   const criteria = run.request?.pedagogy?.teacher_criteria || '';
   const text = `${q} ${criteria}`;
+  if (POLYPHONY_XV_INCOMPATIBLE_REGEX.test(text) && !POLYPHONY_XV_COMPOSERS_REGEX.test(text)) {
+    return false;
+  }
   return POLYPHONY_REGEX.test(text);
 }
 

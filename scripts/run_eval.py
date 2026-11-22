@@ -104,19 +104,21 @@ def load_test_cases():
     return cases
 
 
-def run_single_case(case_data, db_path, rag_settings, gen_settings, embedder_factory=None, generator_factory=None):
+def run_single_case(case_data, db_path, rag_settings, gen_settings, embedder_factory=None, generator_factory=None, *, offline=False):
     """Ejecuta una propuesta pedagógica para un caso de prueba."""
     from docente_ai.storage import read_config
     config = read_config(db_path)
     existing_group_ids = {g['id'] for g in config.get('groups', [])}
     req_gid = case_data.get('group_id', 'historia-3gp')
-    gid = req_gid if req_gid in existing_group_ids else (next(iter(existing_group_ids)) if existing_group_ids else req_gid)
+    gid = req_gid if req_gid in existing_group_ids else (sorted(existing_group_ids)[0] if offline and existing_group_ids else req_gid)
+    # La programación ficticia no contiene las unidades de la biblioteca real.
+    unit_id = None if offline else case_data.get('unit_id')
 
     context = context_for(
         db_path,
         gid,
         case_data.get('duration_minutes', 60),
-        unit_id=case_data.get('unit_id'),
+        unit_id=unit_id,
         criteria=case_data.get('teacher_criteria', '')
     )
     subject = context['group']['subject_id']
@@ -125,6 +127,8 @@ def run_single_case(case_data, db_path, rag_settings, gen_settings, embedder_fac
         'pedagogy_context': context,
         'subject': subject,
     }
+    if offline:
+        kwargs['enhanced_retrieval'] = True
     if embedder_factory:
         kwargs['embedder_factory'] = embedder_factory
     if generator_factory:
@@ -495,6 +499,37 @@ def create_synthetic_proposal_response(case_data):
     return resp
 
 
+def configurar_generacion_evaluacion(gen_settings, provider, model, enable_review):
+    """Aplica destino, modelo y capacidad declarados por el preset elegido."""
+    if provider and provider != 'ollama':
+        from docente_ai.llm.presets import PRESETS
+        if provider not in PRESETS:
+            raise ValueError('Proveedor desconocido: ' + provider)
+        preset = PRESETS[provider]
+        modelo = model or next(iter(preset['models']), gen_settings.model)
+        gen_settings = replace(
+            gen_settings,
+            provider=provider,
+            model=modelo,
+            base_url=preset['base_url'] or gen_settings.base_url,
+            data_residency=preset['data_residency'],
+            response_format=preset['models'].get(modelo, preset['response_format']),
+            enable_review=enable_review,
+            num_ctx=65536,
+            max_output_tokens=8192,
+        )
+        gen_settings = replace(gen_settings, remote_consent=gen_settings.consent_scope)
+    else:
+        # Configurar revisión y contexto
+        gen_settings = replace(gen_settings, provider=provider or gen_settings.provider,
+                               model=model or gen_settings.model, base_url='', data_residency='',
+                               response_format='', enable_review=enable_review)
+        if gen_settings.input_budget < 10000:
+            gen_settings = replace(gen_settings, num_ctx=12288, max_output_tokens=1536)
+
+    return gen_settings
+
+
 def run_benchmark(offline=False, enable_review=False, provider=None, model=None, date_str=None, case_filter=None):
     """Ejecuta el banco de pruebas."""
     cases = load_test_cases()
@@ -522,26 +557,10 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
     rag_settings = load_rag_settings(rag_cfg_path)
     gen_settings = load_generation_settings(ped_cfg_path)
 
-    if provider == 'deepseek' or (not offline and provider != 'ollama'):
-        from docente_ai.llm.presets import PRESETS
-        preset = PRESETS['deepseek']
-        gen_settings = replace(
-            gen_settings,
-            provider='deepseek',
-            model=model or 'deepseek-chat',
-            base_url=preset['base_url'],
-            data_residency=preset['data_residency'],
-            response_format=preset['response_format'],
-            enable_review=enable_review,
-            num_ctx=65536,
-            max_output_tokens=8192,
-        )
-        gen_settings = replace(gen_settings, remote_consent=gen_settings.consent_scope)
-    else:
-        # Configurar revisión y contexto
-        gen_settings = replace(gen_settings, enable_review=enable_review)
-        if gen_settings.input_budget < 10000:
-            gen_settings = replace(gen_settings, num_ctx=12288, max_output_tokens=1536)
+    gen_settings = configurar_generacion_evaluacion(gen_settings, provider, model, enable_review)
+    if offline and not gen_settings.is_remote:
+        # El generador falso no carga modelos; reservar el contexto del caso completo.
+        gen_settings = replace(gen_settings, num_ctx=32768, max_output_tokens=2048)
 
     results_report = []
 
@@ -561,7 +580,7 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
             # Modo offline / pruebas unitarias: entorno temporal seguro
             import_config(db_path, load(ROOT / 'config/teaching.example.yaml'))
 
-            # Fuentes sintéticas marcadas con origin 'generado_ia' y tipo 'texto_prueba' (nunca 'bibliografia')
+            # Solo en esta base temporal: bibliografía sintética para recorrer el flujo completo.
             for case_id, content in CASE_SOURCES.items():
                 src_file = Path(tmpdir) / f"{case_id}.txt"
                 src_file.write_text(content, encoding='utf-8')
@@ -569,7 +588,7 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
                                       values={
                                           'title': f"Texto de prueba sintetico: {case_id}",
                                           'authors': ['Entorno de prueba (offline)'],
-                                          'origin': 'generado_ia',
+                                          'origin': 'bibliografia',
                                           'document_type': 'texto_prueba'
                                       })
                 authorize_document(db_path, doc['document_id'], enabled=True)
@@ -588,6 +607,19 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
                     class EvalGen(FakeGenerator):
                         def generate(self, messages):
                             sys_content = str(messages[0].get('content', '')).lower() if messages else ''
+                            from docente_ai.rag.planning import extract_requirements
+                            if 'planificador docente' in sys_content:
+                                datos = json.loads(messages[-1]['content'])
+                                requisitos = extract_requirements(datos['topic'], datos['criteria'], s, generator_factory=None)
+                                return {'content': json.dumps({'requirements': requisitos}), 'metrics': {}}
+                            if 'multilingual search queries' in sys_content:
+                                return {'content': json.dumps({'queries': [case_data['topic'][:240]]}), 'metrics': {}}
+                            if 'score every' in sys_content:
+                                pasajes = json.loads(messages[-1]['content'])['passages']
+                                return {'content': json.dumps({'scores': [{'id': p['id'], 'score': 2} for p in pasajes]}), 'metrics': {}}
+                            if 'order the passages' in sys_content:
+                                pasajes = json.loads(messages[-1]['content'])['passages']
+                                return {'content': json.dumps({'ids': [p['id'] for p in pasajes[:16]]}), 'metrics': {}}
                             if 'revisor' in sys_content or 'rúbrica' in sys_content or 'rubrica' in sys_content:
                                 # Evaluación por el revisor con la rúbrica
                                 from docente_ai.agents.reviewer import CRITERIA_KEYS
@@ -609,7 +641,7 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
                 run_res = run_single_case(
                     case_data, db_path, rag_settings, gen_settings,
                     embedder_factory=embedder_factory,
-                    generator_factory=generator_factory
+                    generator_factory=generator_factory, offline=offline
                 )
                 duration_s = round(time.perf_counter() - start_t, 2)
                 status = run_res.get('status', 'unknown')
@@ -641,6 +673,9 @@ def run_benchmark(offline=False, enable_review=False, provider=None, model=None,
                         'prompt_tokens': res_metrics.get('prompt_eval_count'),
                         'completion_tokens': res_metrics.get('eval_count'),
                         'attempts': res_metrics.get('attempts', []),
+                        'stage_seconds': res_metrics.get('stage_seconds', {}),
+                        'rerank_calls': res_metrics.get('rerank_calls', 0),
+                        'embedding_calls': res_metrics.get('embedding_calls', 0),
                         'reviewer_tokens': (auto_rev or {}).get('tokens'),
                         'repair_attempts': res_metrics.get('reviewer_repair_attempts', []),
                     },
@@ -684,8 +719,8 @@ def generate_markdown_report(date_str, results, gen_settings):
         "",
         "## Resumen de comprobaciones deterministas automáticas",
         "",
-        "| Caso | Estado | Contenidos | Actividades | Tiempos | Modalidad OK | Criterios clave ausentes | Fuentes IA | Rev. Rúbrica (/18) | Latencia |",
-        "|---|:---:|:---:|:---:|:---:|:---:|---|:---:|:---:|:---:|",
+        "| Caso | Estado | Contenidos | Actividades | Tiempos | Modalidad OK | Criterios clave ausentes | Fuentes IA | Rev. Rúbrica (/18) | Latencia | Etapas (s) / llamadas |",
+        "|---|:---:|:---:|:---:|:---:|:---:|---|:---:|:---:|:---:|---|",
     ]
 
     for item in results:
@@ -693,7 +728,7 @@ def generate_markdown_report(date_str, results, gen_settings):
         status = item['status']
         secs = f"{item['seconds']}s"
         if status != 'draft' and item.get('checks') is None:
-            lines.append(f"| **{cid}** | ❌ Error | — | — | — | — | `{item.get('error', '')}` | — | — | {secs} |")
+            lines.append(f"| **{cid}** | ❌ Error | — | — | — | — | `{item.get('error', '')}` | — | — | {secs} | — |")
             continue
 
         checks = item['checks']
@@ -712,7 +747,11 @@ def generate_markdown_report(date_str, results, gen_settings):
             rep_tag = " (rep)" if item['auto_review'].get('repaired') else ""
             rev_score = f"{tot}/18{rep_tag}"
 
-        lines.append(f"| [`{cid}`]({cid}/) | {status} | {claims} | {acts} | {time_status} | {mode_status} | {missing_kw} | {ai_sources} | {rev_score} | {secs} |")
+        metricas = item.get('metrics') or {}
+        etapas = metricas.get('stage_seconds') or {}
+        resumen = ', '.join(f"{key}={sum(value) if isinstance(value, list) else value:.2f}" for key, value in etapas.items())
+        resumen += f"; relevancia={metricas.get('rerank_calls', 0)}, embeddings={metricas.get('embedding_calls', 0)}"
+        lines.append(f"| [`{cid}`]({cid}/) | {status} | {claims} | {acts} | {time_status} | {mode_status} | {missing_kw} | {ai_sources} | {rev_score} | {secs} | {resumen} |")
 
     lines.extend([
         "",
@@ -753,8 +792,8 @@ if __name__ == '__main__':
     parser.add_argument('--offline', action='store_true', help='Modo sintético offline sin llamadas LLM.')
     parser.add_argument('--with-review', action='store_true', help='Activar paso de revisión pedagógica automática.')
     parser.add_argument('--compare-review', action='store_true', help='Comparar ejecución sin revisión vs con revisión.')
-    parser.add_argument('--provider', default='deepseek', help='Proveedor LLM (deepseek u ollama).')
-    parser.add_argument('--model', default='deepseek-chat', help='Modelo generativo.')
+    parser.add_argument('--provider', default='deepseek', help='Preset generativo: ollama, deepseek, mistral, gemini o custom.')
+    parser.add_argument('--model', default=None, help='Modelo generativo; por defecto el primero del preset elegido.')
     parser.add_argument('--date-str', default=None, help='Fecha o identificador de salida en eval/resultados/<date-str>/')
     parser.add_argument('--case', default=None, help='Filtrar por id de caso específico.')
     args = parser.parse_args()

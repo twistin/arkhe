@@ -1,6 +1,8 @@
 """Adaptador genérico de chat para APIs compatibles con OpenAI."""
 
 import json
+import logging
+import re
 from docente_ai.generation.live import live_transport, current_execution, transport_extensions
 import httpx
 import time
@@ -9,6 +11,125 @@ from docente_ai.secrets import get_secret
 from docente_ai.llm.presets import PRESETS
 from docente_ai.generation.errors import ProviderError, NetworkError, AuthorizationError, GenerationLengthError
 from docente_ai.generation.prompt import response_schema, compact
+
+logger = logging.getLogger(__name__)
+
+
+def _gemini_admite_razonamiento(modelo: str) -> bool:
+    """Indica si el identificador corresponde a Gemini 2.5 o superior."""
+    nombre = (modelo or '').strip().lower()
+    return re.match(r'^(?:models/)?gemini-(?:2\.5|[3-9](?:\b|\.))', nombre) is not None
+
+
+def _gemini_sin_temperatura_cero(modelo: str) -> bool:
+    """Indica si el identificador corresponde a Gemini 3 o superior."""
+    nombre = (modelo or '').strip().lower()
+    return re.match(r'^(?:models/)?gemini-[3-9](?:\b|\.)', nombre) is not None
+
+
+def _es_objeto_vacio(nodo) -> bool:
+    return (
+        isinstance(nodo, dict)
+        and nodo.get('type') == 'object'
+        and not (isinstance(nodo.get('properties'), dict) and nodo['properties'])
+    )
+
+
+def _es_json_objeto_completo(texto: str) -> bool:
+    """Indica si el texto recibido forma un objeto JSON sintácticamente completo."""
+    if not isinstance(texto, str) or not texto.strip():
+        return False
+    try:
+        return isinstance(json.loads(texto), dict)
+    except (ValueError, RecursionError):
+        return False
+
+
+def _es_union_evidencias(ramas) -> bool:
+    """Detecta uniones por fuente de pares {source_id, quote} en esquemas de evidencia."""
+    if not isinstance(ramas, list) or not ramas:
+        return False
+    return all(
+        isinstance(rama, dict)
+        and rama.get('type') == 'object'
+        and isinstance(rama.get('properties'), dict)
+        and set(rama['properties']) == {'source_id', 'quote'}
+        for rama in ramas
+    )
+
+
+def _sanear_nodo_gemini(nodo):
+    if isinstance(nodo, list):
+        for item in nodo:
+            _sanear_nodo_gemini(item)
+        return
+    if not isinstance(nodo, dict):
+        return
+    for clave_omitida in ('additionalProperties', 'minLength', 'maxLength', 'minItems', 'maxItems'):
+        nodo.pop(clave_omitida, None)
+    if 'const' in nodo:
+        valor = nodo.pop('const')
+        if isinstance(valor, bool):
+            nodo['type'] = 'boolean'
+        elif isinstance(valor, int):
+            nodo['type'] = 'integer'
+        elif isinstance(valor, float):
+            nodo['type'] = 'number'
+        elif isinstance(valor, str):
+            nodo['type'] = 'string'
+            nodo['enum'] = [valor]
+        elif valor is None:
+            nodo['type'] = 'null'
+    if 'enum' in nodo:
+        valores_enum = nodo['enum']
+        if isinstance(valores_enum, list) and valores_enum and all(isinstance(v, str) for v in valores_enum):
+            nodo.setdefault('type', 'string')
+        else:
+            nodo.pop('enum', None)
+    if 'items' in nodo:
+        _sanear_nodo_gemini(nodo['items'])
+    if 'anyOf' in nodo:
+        _sanear_nodo_gemini(nodo['anyOf'])
+        if _es_union_evidencias(nodo['anyOf']):
+            total_citas = sum(
+                len(r.get('properties', {}).get('quote', {}).get('enum') or [])
+                for r in nodo['anyOf']
+            )
+            if len(nodo['anyOf']) > 1 or total_citas > 16:
+                fuentes = list(dict.fromkeys(
+                    sid
+                    for r in nodo['anyOf']
+                    for sid in (r.get('properties', {}).get('source_id', {}).get('enum') or [])
+                    if isinstance(sid, str)
+                ))
+                nodo.clear()
+                nodo.update({
+                    'type': 'object',
+                    'properties': {
+                        'source_id': {'type': 'string', 'enum': fuentes} if fuentes else {'type': 'string'},
+                        'quote': {'type': 'string'},
+                    },
+                    'required': ['source_id', 'quote'],
+                })
+                return
+    propiedades = nodo.get('properties')
+    if isinstance(propiedades, dict):
+        requeridos = set(nodo.get('required') or []) if isinstance(nodo.get('required'), list) else set()
+        for clave in list(propiedades):
+            sub = propiedades[clave]
+            _sanear_nodo_gemini(sub)
+            if _es_objeto_vacio(sub):
+                if clave in requeridos:
+                    propiedades[clave] = {'type': 'string'}
+                else:
+                    del propiedades[clave]
+
+
+def _adaptar_esquema_gemini(esquema):
+    """Devuelve una copia del esquema compatible con la capa OpenAI de Gemini."""
+    copia = deepcopy(esquema)
+    _sanear_nodo_gemini(copia)
+    return copia
 
 class OpenAICompatibleGenerator:
     """Generador con destino, modelo y capacidades declarados en los ajustes.
@@ -45,35 +166,102 @@ class OpenAICompatibleGenerator:
             self.client.close()
             self.client = None
 
+    def _clasificar_http_error(self, response) -> tuple[str | None, Exception]:
+        """Clasifica rechazos de Gemini sin exponer su mensaje ni datos reenviados."""
+        generic = f'Error de API del proveedor ({response.status_code}).'
+        if self.settings.provider != 'gemini' or response.status_code not in (400, 404):
+            return None, ProviderError(generic)
+        if response.status_code == 404:
+            return None, ProviderError('Gemini no encuentra el modelo seleccionado (404). Elige un modelo disponible para tu proyecto en Google AI Studio.')
+        try:
+            raw = bytearray()
+            for chunk in response.iter_bytes():
+                raw.extend(chunk)
+                if len(raw) > 16384:
+                    return None, ProviderError(generic)
+            data = json.loads(raw)
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                data = data[0]
+            if not isinstance(data, dict):
+                return None, ProviderError(generic)
+            error = data.get('error', {})
+            if not isinstance(error, dict):
+                return None, ProviderError(generic)
+            details = error.get('details', [])
+            reasons = {item.get('reason') for item in details
+                       if isinstance(item, dict) and isinstance(item.get('reason'), str)} if isinstance(details, list) else set()
+            message = str(error.get('message', '')).lower()
+            logger.warning('Rechazo HTTP %s de Gemini (status=%s, reasons=%s)', response.status_code, error.get('status'), sorted(reasons))
+        except (ValueError, TypeError, httpx.HTTPError):
+            return None, ProviderError(generic)
+        if 'API_KEY_INVALID' in reasons or 'api key not valid' in message:
+            return None, AuthorizationError('Gemini rechaza la clave API (400). Comprueba que has guardado una clave de Google AI Studio en Ajustes → Gemini.')
+        if 'FAILED_PRECONDITION' == error.get('status'):
+            return None, ProviderError('Gemini rechaza las condiciones de acceso del proyecto (400). Comprueba en Google AI Studio la disponibilidad regional y los requisitos de facturación del modelo.')
+        if any(term in message for term in ('reasoning_effort', 'thinking')):
+            return None, ProviderError('Gemini rechaza el parámetro de razonamiento para este modelo (400). Comprueba el modelo seleccionado en Ajustes.')
+        if any(term in message for term in ('response_schema', 'response_format', 'json_schema', 'schema', 'anyof')):
+            return 'schema', ProviderError('Gemini rechaza el esquema de salida (400). En Ajustes, prueba la capacidad JSON objeto; las citas seguirán validándose en Arkhe.')
+        if 'model' in message and any(term in message for term in ('not found', 'not supported', 'not available', 'unsupported')):
+            return None, ProviderError('Gemini rechaza el modelo seleccionado (400). Elige un modelo disponible para tu proyecto en Google AI Studio.')
+        return None, ProviderError('Gemini ha rechazado los parámetros de la petición (400). Revisa en Ajustes la clave, el modelo y la capacidad de salida; no se ha obtenido una respuesta válida.')
+
+    def _http_error(self, response):
+        """Devuelve la excepción clasificada para un error HTTP del proveedor."""
+        return self._clasificar_http_error(response)[1]
+
+    def _puede_degradar_esquema_gemini(self, body) -> bool:
+        """Indica si el cuerpo usó json_schema con Gemini y puede degradar a json_object."""
+        return (
+            self.settings.provider == 'gemini'
+            and isinstance(body, dict)
+            and isinstance(body.get('response_format'), dict)
+            and body['response_format'].get('type') == 'json_schema'
+        )
+
     def _request(self, method: str, path: str, body=None) -> dict:
         if self.client is None:
             raise ProviderError('Generador remoto no inicializado.')
-        for attempt in range(2):
+        network_attempts = 0
+        schema_fallback_done = False
+        while True:
             try:
                 with live_transport(self.client):
                     resp = self.client.request(method, path, json=body, extensions=transport_extensions())
                 if resp.status_code in (401, 403):
                     raise AuthorizationError(f'Error de autorización con el proveedor ({resp.status_code}). Comprueba tu clave API y saldo en Ajustes.')
                 transient = resp.status_code == 429 or 500 <= resp.status_code <= 599
-                if transient and attempt == 0:
+                if transient and network_attempts == 0:
+                    network_attempts += 1
                     self.transport_retries += 1
                     time.sleep(0.5)
                     continue
                 if transient:
                     raise NetworkError(f'El proveedor no está disponible (HTTP {resp.status_code}) tras un reintento.')
+                if resp.status_code == 400 and self.settings.provider == 'gemini':
+                    categoria, err = self._clasificar_http_error(resp)
+                    if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
+                        logger.warning('Gemini rechazó response_format=json_schema (400); reintentando una vez con json_object. Arkhe validará el contrato y las citas.')
+                        body = {**body, 'response_format': {'type': 'json_object'}}
+                        schema_fallback_done = True
+                        continue
+                    raise err
+                if resp.status_code in (400, 404):
+                    raise self._http_error(resp)
                 resp.raise_for_status()
                 data = resp.json()
                 if not isinstance(data, dict):
                     raise ValueError
                 return data
             except httpx.TimeoutException:
-                if attempt == 0:
+                if network_attempts == 0:
+                    network_attempts += 1
                     self.transport_retries += 1
                     time.sleep(0.5)
                     continue
                 raise NetworkError('El proveedor agotó el tiempo de espera tras un reintento.') from None
             except httpx.HTTPStatusError as exc:
-                raise ProviderError(f'Error de API del proveedor ({exc.response.status_code}).') from None
+                raise self._http_error(exc.response) from None
             except (httpx.RequestError, OSError):
                 raise NetworkError('Error de red o conexión con el proveedor.') from None
             except ProviderError:
@@ -100,27 +288,56 @@ class OpenAICompatibleGenerator:
         body = {
             'model': model,
             'messages': messages,
-            'temperature': self.settings.temperature,
             'max_tokens': self.settings.max_output_tokens,
             'stream': False,
         }
+        if not (self.settings.provider == 'gemini' and _gemini_sin_temperatura_cero(model) and self.settings.temperature == 0):
+            body['temperature'] = self.settings.temperature
+        if self.settings.provider == 'gemini' and _gemini_admite_razonamiento(model):
+            body['reasoning_effort'] = 'high' if self.settings.think else 'low'
         # El formato depende de la capacidad declarada, no del nombre del proveedor.
         if self.settings.response_format == 'json_object':
             body['response_format'] = {'type': 'json_object'}
 
         if self.settings.response_format == 'json_schema':
-            body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'docente_response', 'strict': True, 'schema': schema}}
+            if self.settings.provider == 'gemini':
+                body['response_format'] = {
+                    'type': 'json_schema',
+                    'json_schema': {'name': 'docente_response', 'schema': _adaptar_esquema_gemini(schema)},
+                }
+            else:
+                body['response_format'] = {
+                    'type': 'json_schema',
+                    'json_schema': {'name': 'docente_response', 'strict': True, 'schema': schema},
+                }
 
         return body
 
     def generate(self, messages):
         return self._validate(self._request('POST', 'chat/completions', self._payload(messages)))
 
+    def _metrics(self, usage) -> dict:
+        usage = usage if isinstance(usage, dict) else {}
+        return {
+            'prompt_eval_count': usage.get('prompt_tokens'),
+            'eval_count': usage.get('completion_tokens'),
+            'provider': self.settings.provider,
+            'model': self.settings.model,
+            'transport_retries': self.transport_retries,
+        }
+
     def generate_stream(self, messages, on_chunk):
+        if self.client is None:
+            raise ProviderError('Generador remoto no inicializado.')
         body = self._payload(messages)
         body['stream'] = True
-        for attempt in range(2):
+        network_attempts = 0
+        schema_fallback_done = False
+        while True:
             chunks, size, usage, finish = [], 0, {}, None
+            retry_schema = False
+            saw_done = False
+            events_count = 0
             try:
                 with live_transport(self.client), self.client.stream('POST', 'chat/completions', json=body,
                                                                            extensions=transport_extensions()) as response:
@@ -128,47 +345,125 @@ class OpenAICompatibleGenerator:
                         raise AuthorizationError('El proveedor rechazó la autorización.')
                     if response.status_code == 429 or 500 <= response.status_code <= 599:
                         raise NetworkError('El proveedor no está disponible temporalmente.')
-                    response.raise_for_status()
-                    with live_transport(response):
-                        for line in response.iter_lines():
-                            if current_execution(): current_execution().check()
-                            if not line.startswith('data:'): continue
-                            value = line[5:].strip()
-                            if value == '[DONE]': break
-                            event = json.loads(value)
-                            if not isinstance(event, dict): raise ProviderError('Evento remoto inválido.')
-                            if isinstance(event.get('usage'), dict): usage = event['usage']
-                            choices = event.get('choices', [])
-                            if not choices: continue
-                            choice = choices[0]
-                            delta = choice.get('delta', {})
-                            if not isinstance(delta, dict) or delta.get('tool_calls'):
-                                raise ProviderError('Mensaje remoto inválido o petición de herramientas.')
-                            text = delta.get('content') or ''
-                            if not isinstance(text, str): raise ProviderError('Texto remoto inválido.')
-                            size += len(text.encode('utf-8'))
-                            if size > 100_000: raise ProviderError('Respuesta remota demasiado grande.')
-                            if text:
-                                chunks.append(text)
-                                on_chunk(text)
-                            if choice.get('finish_reason') is not None: finish = choice['finish_reason']
+                    if response.status_code == 400 and self.settings.provider == 'gemini':
+                        categoria, err = self._clasificar_http_error(response)
+                        if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
+                            logger.warning('Gemini rechazó response_format=json_schema (400); reintentando una vez con json_object. Arkhe validará el contrato y las citas.')
+                            body = {**body, 'response_format': {'type': 'json_object'}}
+                            schema_fallback_done = True
+                            retry_schema = True
+                        else:
+                            raise err
+                    elif response.status_code in (400, 404):
+                        raise self._http_error(response)
+                    if not retry_schema:
+                        response.raise_for_status()
+                        with live_transport(response):
+                            for line in response.iter_lines():
+                                if current_execution(): current_execution().check()
+                                if not line.startswith('data:'): continue
+                                value = line[5:].strip()
+                                if not value: continue
+                                if value == '[DONE]':
+                                    saw_done = True
+                                    break
+                                event = json.loads(value)
+                                if not isinstance(event, dict): raise ProviderError('Evento remoto inválido.')
+                                events_count += 1
+                                if isinstance(event.get('error'), dict):
+                                    err_obj = event['error']
+                                    err_code = err_obj.get('code')
+                                    err_status = err_obj.get('status')
+                                    logger.warning('Error en stream de %s (code=%s, status=%s, chunks=%s)',
+                                                   self.settings.provider, err_code, err_status, len(chunks))
+                                    if err_code in (401, 403) or err_status in ('UNAUTHENTICATED', 'PERMISSION_DENIED'):
+                                        raise AuthorizationError('El proveedor rechazó la autorización durante la generación.')
+                                    if (isinstance(err_code, int) and (err_code == 429 or 500 <= err_code <= 599)) or err_status in (
+                                        'RESOURCE_EXHAUSTED', 'UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED'
+                                    ):
+                                        raise NetworkError('El proveedor interrumpió la generación temporalmente.')
+                                    raise ProviderError('El proveedor devolvió un error durante la transmisión.')
+                                if isinstance(event.get('usage'), dict): usage = event['usage']
+                                choices = event.get('choices', [])
+                                if not choices: continue
+                                choice = choices[0]
+                                delta = choice.get('delta')
+                                if delta is None:
+                                    delta = {}
+                                if not isinstance(delta, dict) or delta.get('tool_calls'):
+                                    raise ProviderError('Mensaje remoto inválido o petición de herramientas.')
+                                text = delta.get('content') or ''
+                                if not isinstance(text, str): raise ProviderError('Texto remoto inválido.')
+                                size += len(text.encode('utf-8'))
+                                if size > 100_000: raise ProviderError('Respuesta remota demasiado grande.')
+                                if text:
+                                    chunks.append(text)
+                                    on_chunk(text)
+                                fr = choice.get('finish_reason')
+                                if isinstance(fr, str) and fr.strip():
+                                    finish = fr.strip().lower()
+                if retry_schema:
+                    continue
+                content = ''.join(chunks)
+                if finish is None:
+                    if _es_json_objeto_completo(content):
+                        logger.warning(
+                            'Stream de %s cerrado sin finish_reason (done=%s, eventos=%s, bytes=%s), '
+                            'pero el objeto JSON está completo; se valida localmente.',
+                            self.settings.provider, saw_done, events_count, size,
+                        )
+                        finish = 'stop'
+                    elif not content.strip():
+                        if not saw_done:
+                            logger.warning(
+                                'Stream de %s cerrado prematuramente sin contenido ni finish_reason (eventos=%s).',
+                                self.settings.provider, events_count,
+                            )
+                            raise NetworkError('El proveedor cerró la conexión antes de emitir respuesta.')
+                        logger.warning(
+                            'Stream de %s finalizado con [DONE] sin contenido ni finish_reason (eventos=%s, usage=%s).',
+                            self.settings.provider, events_count, usage,
+                        )
+                        raise ProviderError(
+                            'El proveedor cerró la respuesta sin contenido ni motivo de cierre. '
+                            'Comprueba el límite de tokens de salida en Ajustes.'
+                        )
+                    else:
+                        logger.warning(
+                            'Stream de %s cerrado con JSON incompleto sin finish_reason (done=%s, eventos=%s, bytes=%s).',
+                            self.settings.provider, saw_done, events_count, size,
+                        )
+                        if saw_done:
+                            raise GenerationLengthError(
+                                'La respuesta del proveedor quedó incompleta; reduce a un máximo de cinco claims y redacta de forma concisa.',
+                                content=content,
+                                metrics=self._metrics(usage),
+                            )
+                        raise NetworkError('La transmisión se interrumpió antes de completar el JSON.')
                 return self._validate({'usage': usage, 'choices': [{
-                    'finish_reason': finish, 'message': {'content': ''.join(chunks)}}]})
-            except (httpx.TimeoutException, NetworkError) as exc:
+                    'finish_reason': finish, 'message': {'content': content}}]})
+            except (httpx.RequestError, NetworkError) as exc:
                 # Repetir transporte solo antes de mostrar texto; no concatenar salidas de dos peticiones.
                 if current_execution(): current_execution().check()
-                if attempt == 0 and not chunks:
+                if network_attempts == 0 and not chunks:
+                    network_attempts += 1
                     self.transport_retries += 1
                     execution = current_execution()
                     if execution:
                         if execution.cancelled.wait(0.5): execution.check()
                     else: time.sleep(0.5)
                     continue
-                raise NetworkError('Conexión generativa remota interrumpida.') from exc
+                if isinstance(exc, httpx.TimeoutException):
+                    detail = 'El proveedor agotó el tiempo de espera durante la generación.'
+                elif isinstance(exc, NetworkError):
+                    detail = 'El proveedor sigue temporalmente indisponible o ha limitado las peticiones.'
+                else:
+                    detail = 'Se perdió la conexión con el proveedor durante la generación.'
+                state = (' Se recibió texto parcial; no se ha guardado como resultado válido.' if chunks
+                         else ' No se recibió texto; se ha agotado el único reintento automático.')
+                raise NetworkError(detail + state) from exc
             except httpx.HTTPStatusError as exc:
                 raise ProviderError(f'Error de API del proveedor ({exc.response.status_code}).') from None
-            except httpx.RequestError as exc:
-                raise NetworkError('Conexión generativa remota interrumpida.') from exc
             except (ValueError, UnicodeError) as exc:
                 if isinstance(exc, ProviderError): raise
                 raise ProviderError('Evento JSON remoto inválido.') from exc
@@ -179,21 +474,19 @@ class OpenAICompatibleGenerator:
             raise ProviderError('El proveedor no devolvió ninguna opción de respuesta.')
         choice = choices[0]
         finish = choice.get('finish_reason')
-        usage = data.get('usage', {})
-        metrics = {
-            'prompt_eval_count': usage.get('prompt_tokens'),
-            'eval_count': usage.get('completion_tokens'),
-            'provider': self.settings.provider, 'model': self.settings.model,
-            'transport_retries': self.transport_retries,
-        }
+        if isinstance(finish, str):
+            finish = finish.strip().lower() or None
+        metrics = self._metrics(data.get('usage'))
+        message = choice.get('message', {})
         if finish == 'length':
-            message = choice.get('message', {})
             raise GenerationLengthError('Generación detenida por límite de tokens; reduce a un máximo de cinco claims y redacta de forma concisa.',
                                         content=message.get('content', '') if isinstance(message, dict) else '', metrics=metrics)
+        if finish is None and self.settings.provider == 'gemini' and isinstance(message, dict) and not message.get('tool_calls') and _es_json_objeto_completo(message.get('content', '')):
+            logger.warning('Gemini devolvió un objeto JSON completo sin finish_reason; se continúa con la validación local.')
+            finish = 'stop'
         if finish != 'stop':
             raise ProviderError(f'El proveedor terminó con motivo inesperado: {finish!r}.')
 
-        message = choice.get('message', {})
         if not isinstance(message, dict) or message.get('tool_calls'):
             raise ProviderError('Mensaje remoto inválido o petición de herramientas no permitida.')
         # No almacenar el razonamiento interno del proveedor.

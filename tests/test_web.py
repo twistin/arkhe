@@ -765,6 +765,167 @@ def test_batch_origin_update_and_server_decision(web, tmp_path):
     assert enriq2['evidence'][0]['etiqueta_origen'] == ' [Bibliografía]'
 
 
+def test_get_run_re_resuelve_linea_temporal_con_contexto_y_descarta_aristoteles_en_barroco(web):
+    """GET /api/runs/{id} y sus exportaciones deben re-resolver didactic_components con contexto completo
+    y excluir los descartados en propuestas barrocas ya persistidas, manteniendo Grecia Antigua intacta."""
+    import json
+    import sqlite3
+    import uuid
+    from docente_ai.music.didactic import resolver_componente_didactico
+
+    client, ws = web
+
+    # 1. Propuesta barroca persistida con línea temporal obsoleta de Aristóteles (Bukofzer)
+    run_barroco = f'run-{uuid.uuid4().hex}'
+    req_barroco = {
+        'subject': 'historia-ii',
+        'category': 'documental',
+        'document_ids': None,
+        'question': 'Barroco musical en la Francia de Luis XIV y Luis XV',
+        'original_topic': 'Barroco musical en la Francia de Luis XIV y Luis XV',
+        'display_title': 'Barroco musical en la Francia de Luis XIV y Luis XV',
+        'pedagogy': {
+            'topic': 'Barroco musical en la Francia de Luis XIV y Luis XV',
+            'duration_minutes': 60,
+            'group': {'id': 'historia-5', 'name': 'Historia 5 (5º GP)', 'level': '5º GP', 'subject_id': 'historia-ii'},
+            'teacher_criteria': 'Tragedia lírica de Lully y estilo rococó',
+        },
+    }
+    ev_barroco = [{
+        'source_id': 'S1',
+        'document_id': 'doc-bukofzer',
+        'version_id': 'ver-bukofzer',
+        'metadata': {'title': 'The music in baroque era', 'authors': ['Manfred M. Bukofzer'], 'origin': 'bibliografia'},
+        'text': 'Aristóteles citado brevemente junto a Jean-Baptiste Lully y la tragédie lyrique.',
+    }]
+    obsoleto_lt = resolver_componente_didactico('linea_temporal', {}, evidence=[{
+        'metadata': {'title': 'Política', 'authors': ['Aristóteles']},
+        'text': 'Aristóteles en Manfred M. Bukofzer, The music in baroque era.',
+    }])
+    assert obsoleto_lt['estado'] == 'cumplido'
+
+    result_barroco = {
+        'status': 'answered',
+        'claims': [
+            {
+                'title': 'El absolutismo y la estética musical francesa',
+                'text': 'Lully consolidó la tragedia lírica en la corte de Luis XIV.',
+                'student_summary': 'En la corte de Luis XIV, Lully dio forma a la tragedia lírica.',
+                'key_points': ['Tragedia lírica', 'Grande Bande de violons'],
+                'kind': 'summary',
+                'evidence': [{'source_id': 'S1', 'quote': 'quote_001'}],
+            }
+        ],
+        'visualizations': [],
+        'coverage': [],
+        'music_requests': [],
+        'didactic_components': [{'tipo': 'linea_temporal', 'parametros': {}, 'origen': 'llm'}],
+        'resolved_didactic_components': [obsoleto_lt],
+        'plan': {
+            'objectives': ['Comprender el Barroco francés'],
+            'difficulty': 'Intermedia',
+            'activities': [{
+                'title': 'Análisis estilístico',
+                'teacher_notes': 'Comentar el modelo lullyano',
+                'student_task': 'Resume los rasgos del Barroco francés.',
+                'grouping': 'individual',
+                'deliverable': 'Síntesis',
+                'solution': 'Rasgos de la tragedia lírica.',
+                'minutes': 60,
+                'claim_ids': [1],
+            }],
+            'resources': ['Bibliografía de clase'],
+            'assessment': 'Rúbrica',
+            'observations': 'Sin observaciones.',
+        },
+    }
+
+    # 2. Propuesta de Grecia Antigua persistida con línea temporal válida que incluye a Aristóteles
+    run_grecia = f'run-{uuid.uuid4().hex}'
+    req_grecia = {
+        'subject': 'historia-i',
+        'category': 'documental',
+        'document_ids': None,
+        'question': 'La música en la Grecia Antigua',
+        'original_topic': 'La música en la Grecia Antigua',
+        'display_title': 'La música en la Grecia Antigua',
+        'pedagogy': {
+            'topic': 'La música en la Grecia Antigua',
+            'duration_minutes': 60,
+            'group': {'id': 'historia-1', 'name': 'Historia 1', 'level': '1º GP', 'subject_id': 'historia-i'},
+        },
+    }
+    ev_grecia = [{
+        'source_id': 'S1',
+        'document_id': 'doc-aristoteles',
+        'version_id': 'ver-aristoteles',
+        'metadata': {'title': 'Política', 'authors': ['Aristóteles'], 'origin': 'bibliografia'},
+        'text': 'Aristóteles reflexiona sobre la mímesis, la catarsis y los modos griegos.',
+    }]
+    result_grecia = {
+        **result_barroco,
+        'claims': [{
+            'title': 'Pensamiento musical en Grecia Antigua',
+            'text': 'Aristóteles expone la doctrina del ethos en la Política.',
+            'student_summary': 'Aristóteles estudió el efecto ético de la música griega.',
+            'key_points': ['Ethos', 'Catarsis'],
+            'kind': 'summary',
+            'evidence': [{'source_id': 'S1', 'quote': 'quote_001'}],
+        }],
+        'resolved_didactic_components': [],
+    }
+
+    with sqlite3.connect(ws.db) as con:
+        con.execute(
+            'INSERT INTO generation_runs(id, created_at, status, request_json, evidence_json, result_json, prompt_version, display_title, original_topic) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (
+                run_barroco, '2026-11-22T10:00:00', 'draft',
+                json.dumps(req_barroco), json.dumps(ev_barroco), json.dumps(result_barroco),
+                'pedagogy:11', req_barroco['display_title'], req_barroco['original_topic'],
+            ),
+        )
+        con.execute(
+            'INSERT INTO generation_runs(id, created_at, status, request_json, evidence_json, result_json, prompt_version, display_title, original_topic) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (
+                run_grecia, '2026-11-22T10:05:00', 'draft',
+                json.dumps(req_grecia), json.dumps(ev_grecia), json.dumps(result_grecia),
+                'pedagogy:11', req_grecia['display_title'], req_grecia['original_topic'],
+            ),
+        )
+
+    res_json = client.get(f'/api/runs/{run_barroco}')
+    assert res_json.status_code == 200, res_json.text
+    datos = res_json.json()
+    assert datos['result']['resolved_didactic_components'] == []
+    descartados = datos['result'].get('discarded_didactic_components') or []
+    assert any(d.get('tipo') == 'linea_temporal' and d.get('estado') == 'descartado' for d in descartados)
+
+    res_student = client.get(f'/api/runs/{run_barroco}?student=1')
+    assert res_student.status_code == 200
+    assert 'Línea Temporal de Tratadistas' not in res_student.text
+    assert 'Aristóteles' not in res_student.text
+
+    res_download = client.get(f'/api/runs/{run_barroco}?download=1')
+    assert res_download.status_code == 200
+    assert 'Componentes didácticos y análisis teórico' not in res_download.text
+    assert 'Componentes didácticos deterministas incorporados' not in res_download.text
+
+    res_pres = client.get(f'/api/runs/{run_barroco}?presentation=1')
+    assert res_pres.status_code == 200
+    assert 'Línea Temporal de Tratadistas' not in res_pres.text
+    assert 'Aristóteles' not in res_pres.text
+
+    res_grecia = client.get(f'/api/runs/{run_grecia}')
+    assert res_grecia.status_code == 200, res_grecia.text
+    comps_grecia = res_grecia.json()['result']['resolved_didactic_components']
+    assert len(comps_grecia) == 1
+    assert comps_grecia[0]['tipo'] == 'linea_temporal'
+    assert comps_grecia[0]['estado'] == 'cumplido'
+    assert any('Aristóteles' in h['autor'] for h in comps_grecia[0]['hitos'])
+
+
 
 
 

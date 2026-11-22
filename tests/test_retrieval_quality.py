@@ -72,6 +72,6 @@ def test_final_selector_is_completed_for_multi_topic_coverage(monkeypatch):
             return {'content':json.dumps({'scores':[{'id':p['id'],'score':2} for p in passages]})}
         return {'content':'{"ids":[3,1]}' }
     monkeypatch.setattr(OllamaGenerator,'generate',generate)
-    candidates=[{'chunk_id':str(i),'text':f'Subtema {i}.'} for i in range(6)]
+    candidates=[{'chunk_id':str(i),'text':f'Subtema {i}.'} for i in range(8)]
     result,_=rerank('consulta con varios subtemas',candidates,GenerationSettings('fake:1'),limit=6)
     assert [r['chunk_id'] for r in result]==['3','1','0','2','4','5']

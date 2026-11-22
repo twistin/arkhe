@@ -94,7 +94,7 @@ export function buildSlides(run) {
     });
   });
 
-  const didacticComps = result.resolved_didactic_components || [];
+  const didacticComps = (result.resolved_didactic_components || []).filter(dc => dc && dc.estado !== 'descartado');
   didacticComps.forEach(dc => {
     const tipo = dc.tipo || '';
     const tit = dc.titulo || tipo.replace(/_/g, ' ');

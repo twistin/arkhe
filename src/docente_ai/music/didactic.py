@@ -812,6 +812,63 @@ def cargar_ambitos_componentes() -> dict[str, Any]:
     return AMBITOS_COMPONENTES_DEFAULT
 
 
+PERIODOS_POSTERIORES_A_EDAD_MEDIA = (
+    'siglo xvi', 's. xvi', 'siglo 16', '16th century', 'renacimiento', 'renacentista', 'renaissance',
+    'siglo xv', 's. xv', 'siglo 15', '15th century',
+    'siglo xvii', 's. xvii', 'siglo 17', 'barroco', 'barroca', 'baroque',
+    'siglo xviii', 's. xviii', 'siglo 18', 'rococo', 'rococó', 'estilo galante',
+    'ilustracion', 'ilustración', 'sturm und drang',
+    'clasicismo', 'clasico', 'clásico',
+    'siglo xix', 's. xix', 'siglo 19', 'romanticismo', 'romantico', 'romántico', 'nacionalismo musical',
+    'siglo xx', 's. xx', 'siglo 20', 'siglo xxi', 's. xxi', 'siglo 21',
+    'impresionismo', 'contemporan', 'contemporaneo', 'contemporáneo', 'contemporánea', 'ntam',
+    'dodecafonismo', 'serialismo', 'minimalismo',
+    'nuevas tecnologias', 'nuevas tecnologías', 'cine', 'jazz', 'pop', 'rock',
+    'polifonia', 'polifonía', 'misa', 'madrigal', 'chanson', 'motete',
+    'opera', 'ópera', 'tragedie lyrique', 'tragédie lyrique', 'ballet de cour',
+    'clavecin', 'clavecín', 'bajo continuo', 'absolutismo', 'regencia', 'versalles',
+    'luis xiv', 'luis xv', 'luis xvi', 'louis xiv', 'louis xv', 'louis xvi',
+    'lully', 'chambonnieres', 'chambonnières', 'couperin', 'rameau', 'tragedia lirica', 'tragedia lírica',
+    'palestrina', 'victoria', 'monteverdi', 'bach', 'haendel', 'handel', 'vivaldi', 'scarlatti',
+    'purcell', 'telemann', 'haydn', 'mozart', 'beethoven', 'schubert', 'chopin', 'schumann',
+    'liszt', 'wagner', 'verdi', 'brahms', 'mahler', 'debussy', 'ravel', 'stravinsky',
+    'schoenberg', 'bartok', 'bartók',
+)
+
+_TERMINOS_ANTIGUEDAD_MEDIEVAL = (
+    'antiguedad', 'antigüedad', 'antiguo', 'antigua',
+    'grecia', 'griego', 'griega', 'helenic', 'helenístic',
+    'seikilos', 'epitafio', 'pitagoras', 'pitágoras', 'pitagorico', 'pitagórico',
+    'platon', 'platón', 'aristoteles', 'aristóteles', 'aristoxeno', 'aristóxeno',
+    'ptolomeo', 'monocordio', 'sistema perfecto', 'tetracordo', 'tetracordos',
+    'edad media', 'medieval', 'teoria medieval', 'teoría medieval',
+    'boecio', 'guido', 'hucbaldo', 'modos eclesiasticos', 'modos eclesiásticos',
+    'canto gregoriano', 'historia-i', 'historia_i', 'historia-1', 'historia 1',
+)
+
+
+def _es_contexto_antiguedad_o_medieval(texto: str) -> bool:
+    """Devuelve True si el texto contiene marcadores explícitos de Antigüedad o Edad Media."""
+    t_lower = str(texto or '').lower().strip()
+    if not t_lower:
+        return False
+    return any(
+        re.search(r'\b' + re.escape(t) + r'\b', t_lower)
+        for t in _TERMINOS_ANTIGUEDAD_MEDIEVAL
+    )
+
+
+def _detectar_periodo_posterior(texto: str) -> str | None:
+    """Devuelve el marcador de periodo posterior a la Edad Media si aparece en texto."""
+    t_lower = str(texto or '').lower().strip()
+    if not t_lower:
+        return None
+    for p_post in PERIODOS_POSTERIORES_A_EDAD_MEDIA:
+        if re.search(r'\b' + re.escape(p_post) + r'\b', t_lower):
+            return p_post
+    return None
+
+
 def comprobar_ambito_componente(
     tipo: str,
     topic: str | None = None,
@@ -851,40 +908,16 @@ def comprobar_ambito_componente(
         return True, None
 
     # 1. Descarte inmediato si se detecta cualquier periodo o estilo posterior
-    periodos_posteriores = (
-        'siglo xvi', 's. xvi', 'siglo 16', '16th century', 'renacimiento', 'renacentista',
-        'siglo xv', 's. xv', 'siglo 15', '15th century',
-        'siglo xvii', 's. xvii', 'siglo 17', 'barroco', 'barroca',
-        'siglo xviii', 's. xviii', 'siglo 18', 'clasicismo', 'clasico', 'clásico',
-        'siglo xix', 's. xix', 'siglo 19', 'romanticismo', 'romantico', 'romántico',
-        'siglo xx', 's. xx', 'siglo 20', 'siglo xxi', 's. xxi', 'siglo 21',
-        'contemporan', 'contemporaneo', 'contemporáneo', 'contemporánea', 'ntam',
-        'nuevas tecnologias', 'nuevas tecnologías', 'cine', 'jazz', 'pop', 'rock',
-        'polifonia', 'polifonía', 'misa', 'madrigal', 'chanson', 'motete'
-    )
-    for p_post in periodos_posteriores:
-        if re.search(r'\b' + re.escape(p_post) + r'\b', texto_combinado):
-            return False, (
-                f"El componente '{tipo_norm}' pertenece exclusivamente al ámbito de Antigüedad y Teoría Medieval; "
-                f"no es aplicable a un contexto de {p_post}."
-            )
+    p_post = _detectar_periodo_posterior(texto_combinado)
+    if p_post:
+        return False, (
+            f"El componente '{tipo_norm}' pertenece exclusivamente al ámbito de Antigüedad y Teoría Medieval; "
+            f"no es aplicable a un contexto de {p_post}."
+        )
 
     # 2. Validación por lista blanca afirmativa:
     # Debe pertenecer explícitamente a la Antigüedad griega o Teoría Medieval
-    terminos_autorizados = (
-        'antiguedad', 'antigüedad', 'antiguo', 'antigua',
-        'grecia', 'griego', 'griega', 'helenic', 'helenístic',
-        'seikilos', 'epitafio', 'pitagoras', 'pitágoras', 'pitagorico', 'pitagórico',
-        'platon', 'platón', 'aristoteles', 'aristóteles', 'aristoxeno', 'aristóxeno',
-        'ptolomeo', 'monocordio', 'sistema perfecto', 'tetracordo', 'tetracordos',
-        'edad media', 'medieval', 'teoria medieval', 'teoría medieval',
-        'boecio', 'guido', 'hucbaldo', 'modos eclesiasticos', 'modos eclesiásticos',
-        'canto gregoriano', 'historia-i', 'historia_i', 'historia-1', 'historia 1'
-    )
-    es_autorizado = any(
-        re.search(r'\b' + re.escape(t) + r'\b', texto_combinado)
-        for t in terminos_autorizados
-    )
+    es_autorizado = _es_contexto_antiguedad_o_medieval(texto_combinado)
 
     if not es_autorizado:
         return False, (
@@ -1066,6 +1099,7 @@ def construir_hitos_linea_temporal(
     hitos_modelo: list[dict[str, Any]] | None = None,
     topic: str | None = None,
     subject: str | None = None,
+    periodo: str | None = None,
 ) -> list[dict[str, Any]]:
     """Construye dinámicamente los hitos de la línea temporal a partir de las fuentes
     citadas de la propuesta, de los hitos propuestos por el modelo y de los autores en claims/fuentes.
@@ -1147,68 +1181,85 @@ def construir_hitos_linea_temporal(
                     'fecha_documentada': True,
                 })
 
-    # 2. Extraer autores y obras de las fuentes y pasajes citados
-    for ev in (evidence or []):
-        meta = ev.get('metadata') or {}
-        autor_doc = (meta.get('authors') or [''])[0] or ev.get('source_author') or ''
-        titulo_doc = meta.get('title') or ev.get('source_title') or ''
-        fuente_corta = formatear_fuente_corta(autor_doc, titulo_doc, max_chars_titulo=26)
-
-        texto_ev = (ev.get('text') or '') + ' ' + ' '.join(str(p) for p in (ev.get('passages') or []))
-        todo_texto = f"{autor_doc} {titulo_doc} {texto_ev}"
-
-        for key, pat in PATRONES_AUTORES.items():
-            if pat.search(todo_texto):
-                canon = FIGURAS_HISTORICAS_GRIEGAS[key]
-                ficha_item = mapa_ficha.get(key) or {}
-                epoca_str = ficha_item.get('fecha_display') or canon['epoca']
-                ano_num = ficha_item.get('ano_numerico', canon['ano_numerico'])
-                obra_str = ficha_item.get('obra_canon') or canon['obra_canon']
-
-                if _esta_en_rango(ano_num) and key not in autores_en_fuentes:
-                    autores_en_fuentes[key] = {
-                        'key': key,
-                        'autor': canon['nombre_canonico'],
-                        'epoca': epoca_str,
-                        'ano_numerico': ano_num,
-                        'aproximado': canon.get('aproximado', True),
-                        'obra': obra_str,
-                        'fuente': fuente_corta,
-                        'sin_fuente': False,
-                        'cronologia_verificada': cron_verificada,
-                        'fecha_documentada': cron_verificada,
-                    }
-
-    for item in autores_en_fuentes.values():
-        if not any(h['autor'] == item['autor'] for h in hitos):
-            hitos.append(item)
-
-    # 3. Extraer autores nombrados en claims y visualizaciones
+    texto_contexto = f"{topic or ''} {subject or ''} {periodo or ''}"
+    es_contexto_antiguo = _es_contexto_antiguedad_o_medieval(texto_contexto)
+    titulos_propuesta = ' '.join(
+        [str(cl.get('title') or '') for cl in (claims or []) if isinstance(cl, dict)]
+        + [
+            str((ev.get('metadata') or {}).get('title') or ev.get('source_title') or '')
+            for ev in (evidence or [])
+            if isinstance(ev, dict)
+        ]
+    )
+    es_periodo_posterior = (
+        bool(_detectar_periodo_posterior(texto_contexto))
+        or (inicio is not None and inicio >= 1000)
+        or (not es_contexto_antiguo and bool(_detectar_periodo_posterior(titulos_propuesta)))
+    )
     autores_mencionados: set[str] = set()
-    for cl in (claims or []):
-        t = cl.get('text', '') + ' ' + cl.get('student_summary', '')
-        for k in FIGURAS_HISTORICAS_GRIEGAS:
-            if k in _normalizar(t):
-                autores_mencionados.add(k)
-    for vz in (visualizaciones or []):
-        t = vz.get('title', '') + ' ' + vz.get('caption', '')
-        for it in (vz.get('items') or []):
-            t += ' ' + str(it.get('label', '')) + ' ' + str(it.get('detail', ''))
-        for k in FIGURAS_HISTORICAS_GRIEGAS:
-            if k in _normalizar(t):
-                autores_mencionados.add(k)
 
-    # 4. Autores solicitados explícitamente en parámetros o mencionados en tema/asignatura
+    if not es_periodo_posterior:
+        # 2. Extraer autores y obras de las fuentes y pasajes citados
+        for ev in (evidence or []):
+            meta = ev.get('metadata') or {}
+            autor_doc = (meta.get('authors') or [''])[0] or ev.get('source_author') or ''
+            titulo_doc = meta.get('title') or ev.get('source_title') or ''
+            fuente_corta = formatear_fuente_corta(autor_doc, titulo_doc, max_chars_titulo=26)
+
+            texto_ev = (ev.get('text') or '') + ' ' + ' '.join(str(p) for p in (ev.get('passages') or []))
+            todo_texto = f"{autor_doc} {titulo_doc} {texto_ev}"
+
+            for key, pat in PATRONES_AUTORES.items():
+                if pat.search(todo_texto):
+                    canon = FIGURAS_HISTORICAS_GRIEGAS[key]
+                    ficha_item = mapa_ficha.get(key) or {}
+                    epoca_str = ficha_item.get('fecha_display') or canon['epoca']
+                    ano_num = ficha_item.get('ano_numerico', canon['ano_numerico'])
+                    obra_str = ficha_item.get('obra_canon') or canon['obra_canon']
+
+                    if _esta_en_rango(ano_num) and key not in autores_en_fuentes:
+                        autores_en_fuentes[key] = {
+                            'key': key,
+                            'autor': canon['nombre_canonico'],
+                            'epoca': epoca_str,
+                            'ano_numerico': ano_num,
+                            'aproximado': canon.get('aproximado', True),
+                            'obra': obra_str,
+                            'fuente': fuente_corta,
+                            'sin_fuente': False,
+                            'cronologia_verificada': cron_verificada,
+                            'fecha_documentada': cron_verificada,
+                        }
+
+        for item in autores_en_fuentes.values():
+            if not any(h['autor'] == item['autor'] for h in hitos):
+                hitos.append(item)
+
+        # 3. Extraer autores nombrados en claims y visualizaciones
+        for cl in (claims or []):
+            t = cl.get('text', '') + ' ' + cl.get('student_summary', '')
+            for k in FIGURAS_HISTORICAS_GRIEGAS:
+                if k in _normalizar(t):
+                    autores_mencionados.add(k)
+        for vz in (visualizaciones or []):
+            t = vz.get('title', '') + ' ' + vz.get('caption', '')
+            for it in (vz.get('items') or []):
+                t += ' ' + str(it.get('label', '')) + ' ' + str(it.get('detail', ''))
+            for k in FIGURAS_HISTORICAS_GRIEGAS:
+                if k in _normalizar(t):
+                    autores_mencionados.add(k)
+
+        texto_tema = f"{topic or ''} {subject or ''}"
+        if texto_tema.strip():
+            for k in FIGURAS_HISTORICAS_GRIEGAS:
+                if k in _normalizar(texto_tema):
+                    autores_mencionados.add(k)
+
+    # 4. Autores solicitados explícitamente en parámetros
     for aut_sol in (autores_solicitados or []):
         key = _detectar_key(str(aut_sol))
         if key:
             autores_mencionados.add(key)
-
-    texto_tema = f"{topic or ''} {subject or ''}"
-    if texto_tema.strip():
-        for k in FIGURAS_HISTORICAS_GRIEGAS:
-            if k in _normalizar(texto_tema):
-                autores_mencionados.add(k)
 
     for key in autores_mencionados:
         if key not in autores_en_fuentes and key in FIGURAS_HISTORICAS_GRIEGAS:
@@ -1915,6 +1966,7 @@ def resolver_componente_didactico(
             hitos_modelo=hitos_param,
             topic=topic,
             subject=subject,
+            periodo=periodo,
         )
 
         if not hitos:

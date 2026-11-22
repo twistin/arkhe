@@ -22,7 +22,7 @@ from docente_ai.agents.reviewer import perform_review
 from docente_ai.library.service import now, read_connection
 from docente_ai.llm.generation import OllamaGenerator
 from docente_ai.rag.ollama import OllamaEmbedder
-from docente_ai.rag.service import eligible, search, verify_original
+from docente_ai.rag.service import eligible, search, verify_original, EmbeddingsConsultaEnBloque
 from docente_ai.storage import connect, migrate
 
 
@@ -82,7 +82,8 @@ def es_tema_griego(texto: str) -> bool:
 
 def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
         category='documental', document_ids=None, top_k=12, max_distance=None,
-        embedder_factory=OllamaEmbedder, generator_factory=OllamaGenerator, pedagogy_context=None, progress=None):
+        embedder_factory=OllamaEmbedder, generator_factory=OllamaGenerator, pedagogy_context=None, progress=None,
+        enhanced_retrieval=None):
     execution = current_execution()
     if execution:
         execution.check()
@@ -133,7 +134,7 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
             generator_factory = OpenAICompatibleGenerator
         elif pedagogy_context is not None:
             generator_factory = pedagogy.PedagogicalGenerator
-    enhanced_retrieval = default_generator
+    enhanced_retrieval = default_generator if enhanced_retrieval is None else enhanced_retrieval
     if pedagogy_context is not None:
         top_k = max(top_k, 16)
     with closing(connect(db)) as connection, connection:
@@ -144,7 +145,9 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
     if execution:
         execution.run_id = run_id
     emit_live('run', run_id=run_id)
-    raw, metrics = None, {}
+    etapas = {key: 0.0 for key in ('requirements', 'query_planning', 'retrieval', 'rerank', 'fulfillment', 'review')}
+    etapas['generation'] = []
+    raw, metrics = None, {'stage_seconds': etapas, 'embedding_calls': 0, 'rerank_calls': 0}
     def complete(**kwargs):
         operation = lambda: finish(db, run_id, **kwargs)
         if execution:
@@ -154,6 +157,7 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
 
     try:
         retrieval_started = time.monotonic()
+        etapa_inicio = time.monotonic()
         report = progress or (lambda message: None)
         retrieval_question = question
         requirements = []
@@ -176,6 +180,8 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
             with closing(connect(db)) as connection, connection:
                 connection.execute('UPDATE generation_runs SET request_json=? WHERE id=?', (dump(request), run_id))
 
+        etapas['requirements'] = round(time.monotonic() - etapa_inicio, 4)
+        etapa_inicio = time.monotonic()
         variants = []
         if sources and enhanced_retrieval:
             from docente_ai.rag.planning import plan_queries
@@ -189,11 +195,23 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                         variants.append(req_desc)
                 variants = list(dict.fromkeys(variants))[:11]
 
+        etapas['query_planning'] = round(time.monotonic() - etapa_inicio, 4)
+        etapa_inicio = time.monotonic()
         programming_results = []
         if sources:
             report('Buscando pasajes en tus fuentes')
             # Cerrar el adaptador de embeddings antes de cargar el generativo.
-            with embedder_factory(rag_settings) as embedder:
+            session = (pedagogy_context or {}).get('session') or {}
+            scheduled = (
+                f" Sesión {session['sequence_number']} del curso, fecha {session['date']}."
+                if session.get('sequence_number') else ''
+            )
+            programming_query = retrieval_question + '\nProgramación didáctica:' + scheduled + ' objetivos, contenidos, secuencia, temporalización y evaluación.'
+            queries = [retrieval_question, *variants, *(f"{question} {req['description']}" for req in requirements)]
+            if pedagogy_context is not None and programming_sources:
+                queries.append(programming_query)
+            with embedder_factory(rag_settings) as original_embedder:
+                embedder = EmbeddingsConsultaEnBloque(original_embedder, queries)
                 retrieved = search(db, rag_settings, embedder, retrieval_question, subject=subject,
                                    category=category, document_ids=document_ids, top_k=max(top_k, 24) if variants else top_k, max_distance=max_distance, query_variants=variants)
                 
@@ -218,15 +236,9 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                 programming_ids = [source['document_id'] for source in programming_sources]
                 if pedagogy_context is not None and programming_ids:
                     report('Consultando la programación de la materia')
-                    session = pedagogy_context.get('session') or {}
-                    scheduled = (
-                        f" Sesión {session['sequence_number']} del curso, fecha {session['date']}."
-                        if session.get('sequence_number') else ''
-                    )
                     programming = search(
                         db, rag_settings, embedder,
-                        retrieval_question + '\nProgramación didáctica:' + scheduled
-                        + ' objetivos, contenidos, secuencia, temporalización y evaluación.',
+                        programming_query,
                         subject=subject, category=category,
                         document_ids=programming_ids, top_k=min(4, top_k),
                         max_distance=max_distance,
@@ -237,8 +249,11 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                         *programming_results,
                         *(item for item in retrieved['results'] if item['chunk_id'] not in programming_chunk_ids),
                     ]
+            metrics['embedding_calls'] = embedder.calls
         else:
             retrieved = {'results': []}
+        etapas['retrieval'] = round(time.monotonic() - etapa_inicio, 4)
+        etapa_inicio = time.monotonic()
         candidate_count = len(retrieved['results'])
         ranking_audit = None
         if variants and retrieved['results']:
@@ -251,7 +266,9 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                     *programming_results,
                     *(item for item in retrieved['results'] if item['chunk_id'] not in programming_chunk_ids),
                 ]
-        metrics = {'retrieval_ranking': ranking_audit, 'retrieval_queries': [retrieval_question, *variants], 'retrieval_method': 'hybrid-rrf:1' if variants else 'semantic:1', 'retrieval_profile_id': retrieved.get('profile_id'), 'retrieval_candidate_count': candidate_count, 'retrieval_selected_count': len(retrieved['results']), 'retrieval_seconds': round(time.monotonic() - retrieval_started, 2)}
+        etapas['rerank'] = round(time.monotonic() - etapa_inicio, 4)
+        metrics['rerank_calls'] = (ranking_audit or {}).get('rerank_calls', 0)
+        metrics.update({'retrieval_ranking': ranking_audit, 'retrieval_queries': [retrieval_question, *variants], 'retrieval_method': 'hybrid-rrf:1' if variants else 'semantic:1', 'retrieval_profile_id': retrieved.get('profile_id'), 'retrieval_candidate_count': candidate_count, 'retrieval_selected_count': len(retrieved['results']), 'retrieval_seconds': round(time.monotonic() - retrieval_started, 2)})
         if not retrieved['results']:
             result = {'status': 'insufficient_sources', 'claims': [], 'visualizations': []}
             if pedagogy_context is not None:
@@ -259,20 +276,28 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
             complete(status='abstained', result=result, metrics=metrics)
             return get_run(db, run_id)
 
+        etapa_inicio = time.monotonic()
         fulfillment = []
         recursos_disponibles = {}
         topic_req = (request.get('original_topic') or request.get('question') or '') if isinstance(request, dict) else ''
         subject_req = (request.get('subject') or subject or '') if isinstance(request, dict) else (subject or '')
+        topic_contexto_comp = ' '.join(
+            p for p in (topic_req, (pedagogy_context or {}).get('teacher_criteria') or '') if p
+        ).strip()
+        periodo_req = (pedagogy_context or {}).get('periodo') or (
+            request.get('periodo') if isinstance(request, dict) else None
+        )
         if pedagogy_context is not None:
             from docente_ai.teaching.fulfillment import resolver_fulfillment_requisitos
             report('Resolviendo requisitos pedagógicos deterministas antes de redactar')
             fulfillment, recursos_disponibles = resolver_fulfillment_requisitos(
                 requirements, db_path=db, evidence=retrieved.get('results'), root=db.parent,
-                topic=topic_req, subject=subject_req
+                topic=topic_contexto_comp, subject=subject_req, periodo=periodo_req
             )
             pedagogy_context['fulfillment'] = fulfillment
             pedagogy_context['recursos_disponibles'] = recursos_disponibles
 
+        etapas['fulfillment'] = round(time.monotonic() - etapa_inicio, 4)
         bundle = (build_prompt(question, retrieved['results'], settings) if pedagogy_context is None else
                   pedagogy.build_prompt(question, retrieved['results'], settings, pedagogy_context))
         report('Redactando con los pasajes seleccionados')
@@ -332,6 +357,7 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                         post_review_duration = round(time.monotonic() - post_rev_start_t, 3)
                     except Exception as rep_exc:
                         report('La ronda de reparación no prosperó; conservando propuesta original')
+                etapas['review'] = round(time.monotonic() - rev_start_t, 4)
                 final_review_tokens = review_data.get('_metrics', {})
                 metrics['auto_review'] = {
                     'initial_scores': initial_scores,
@@ -407,8 +433,9 @@ def ask(db: Path, rag_settings, settings, question: str, *, subject: str,
                                 evidence=bundle.get('evidence'),
                                 claims=result.get('claims'),
                                 visualizaciones=result.get('visualizations'),
-                                topic=topic_req,
+                                topic=topic_contexto_comp,
                                 subject=subject_req,
+                                periodo=periodo_req,
                             )
                             res_c['origen'] = 'llm'
                             if res_c.get('estado') == 'descartado':

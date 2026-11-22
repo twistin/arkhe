@@ -418,8 +418,9 @@ export function resultHTML(run) {
               }
             }
             if (/compara el esquema|analiza el esquema|diagrama/i.test(textToScan)) {
-              const hasDiag = (run.result?.resolved_didactic_components?.length || 0) > 0 ||
-                (run.result?.visualizations?.length || 0) > 0;
+              const activeComps = (run.result?.resolved_didactic_components || [])
+                .filter(dc => dc && dc.estado !== 'descartado');
+              const hasDiag = activeComps.length > 0 || (run.result?.visualizations?.length || 0) > 0;
               if (!hasDiag) {
                 warnings.push('Actividad ' + (idx + 1) + ' sin material: falta el esquema requerido');
               }

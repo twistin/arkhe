@@ -443,4 +443,92 @@ def test_llm_extraccion_requisitos_con_generador_falso():
     assert "Escala de géneros griegos" in getattr(reqs, "sugerencias", [])
 
 
+def test_extract_requirements_no_reintenta_error_no_recuperable_y_expone_detalle():
+    from docente_ai.generation.errors import ProviderError
+
+    llamadas = []
+
+    class FakeProviderFailGenerator:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def generate(self, prompt, **kwargs):
+            llamadas.append(prompt)
+            raise ProviderError("Gemini rechaza el parámetro de razonamiento para este modelo (400).")
+
+    topic = "Polifonía del siglo XV"
+    criteria = "Explicar Guillaume Du Fay; comparar cantus firmus y misa parodia"
+    reqs = extract_requirements(
+        topic=topic,
+        criteria=criteria,
+        settings=GenerationSettings("test"),
+        generator_factory=lambda _: FakeProviderFailGenerator(),
+    )
+
+    assert len(llamadas) == 1
+    assert getattr(reqs, "error", None) == "No he podido descomponer tus indicaciones"
+    assert getattr(reqs, "detalle_error", None) == "Gemini rechaza el parámetro de razonamiento para este modelo (400)."
+    assert len(reqs) >= 2
+
+
+def test_preview_requirements_distingue_biblioteca_con_y_sin_fuentes(tmp_path):
+    from docente_ai.config import load
+    from docente_ai.library.service import authorize_document, import_document
+    from docente_ai.storage import import_config
+    from docente_ai.web.workspace import Workspace
+
+    example_cfg = Path(__file__).resolve().parents[1] / "config/teaching.example.yaml"
+    import_config(tmp_path / "data/docente.sqlite3", load(example_cfg))
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "rag.yaml").write_text("schema_version: 1\nembeddings:\n  model: embed:1\n", encoding="utf-8")
+    (cfg_dir / "generation.yaml").write_text("schema_version: 1\ngeneration:\n  model: gen:1\n", encoding="utf-8")
+    ws = Workspace(tmp_path)
+
+    payload = {
+        "group": "historia-3gp",
+        "question": "Tragedia lírica",
+        "criteria": "Estudio de la tragedia lírica",
+        "requirements": [
+            {
+                "id": "R1",
+                "description": "Estudio de la tragedia lírica",
+                "ejecutor": "texto_fuentes",
+                "cita_profesor": "tragedia lírica",
+            }
+        ],
+    }
+
+    # Sin documentos autorizados en la biblioteca -> sin_fuentes
+    preview_vacio = ws.preview_requirements(payload)
+    assert preview_vacio["fulfillment"][0]["estado"] == "sin_fuentes"
+
+    # Con un documento autorizado para la materia del grupo (historia-i) -> pendiente_busqueda
+    fuente = tmp_path / "fuente_lully.txt"
+    fuente.write_text("La tragédie lyrique de Jean-Baptiste Lully.", encoding="utf-8")
+    doc = import_document(ws.db, fuente, category="documental", subjects=["historia-i"])
+    authorize_document(ws.db, doc["document_id"], enabled=True)
+
+    preview_con_fuentes = ws.preview_requirements(payload)
+    assert preview_con_fuentes["fulfillment"][0]["estado"] == "pendiente_busqueda"
+
+    # En cumplimiento pos-recuperación: un pasaje asignado por requirement_id cumple incluso en otro idioma
+    fulfillment_ev, _ = resolver_fulfillment_requisitos(
+        payload["requirements"],
+        evidence=[{"requirement_id": "R1", "text": "La tragédie lyrique de Jean-Baptiste Lully à la cour de Louis XIV."}],
+    )
+    assert fulfillment_ev[0]["estado"] == "cumplido"
+
+    # La UI de propuestas maneja pendiente_busqueda y conserva cita_profesor
+    propuestas_js = Path("src/docente_ai/web/static/js/vistas/propuestas.js").read_text(encoding="utf-8")
+    assert "pendiente_busqueda" in propuestas_js
+    assert "Buscar en fuentes" in propuestas_js
+    assert "data-cita" in propuestas_js
+    assert "cita_profesor" in propuestas_js
 

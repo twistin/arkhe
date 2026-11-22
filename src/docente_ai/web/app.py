@@ -33,6 +33,84 @@ STATIC = Path(__file__).parent / 'static'
 import ipaddress
 
 
+def _re_resolver_componentes_didacticos(run_data: dict) -> None:
+    """Re-resuelve componentes didácticos con el contexto completo y excluye los descartados."""
+    res_data = run_data.get('result')
+    if not isinstance(res_data, dict):
+        return
+    did_comps = res_data.get('didactic_components') or res_data.get('resolved_didactic_components') or []
+    if not did_comps:
+        return
+
+    from docente_ai.music.didactic import resolver_componente_didactico
+
+    req = run_data.get('request') or {}
+    ped = req.get('pedagogy') or {}
+    group = ped.get('group') if isinstance(ped.get('group'), dict) else {}
+    topic_ctx = ' '.join(
+        str(p).strip()
+        for p in (
+            run_data.get('original_topic'),
+            run_data.get('display_title'),
+            req.get('original_topic'),
+            req.get('display_title'),
+            req.get('question'),
+            ped.get('topic'),
+            ped.get('teacher_criteria'),
+        )
+        if p
+    )
+    subject_ctx = ' '.join(
+        str(p).strip()
+        for p in (req.get('subject'), group.get('subject_id'), group.get('subject_name'), group.get('name'))
+        if p
+    )
+    periodo_ctx = str(req.get('periodo') or ped.get('periodo') or '').strip() or None
+
+    re_resolved = []
+    discarded = []
+    for comp in did_comps:
+        if not isinstance(comp, dict):
+            continue
+        tipo = comp.get('tipo')
+        parametros = comp.get('parametros') or {}
+        origen = comp.get('origen', 'llm')
+        try:
+            res_c = resolver_componente_didactico(
+                tipo,
+                parametros,
+                evidence=run_data.get('evidence'),
+                claims=res_data.get('claims'),
+                visualizaciones=res_data.get('visualizations'),
+                topic=topic_ctx or None,
+                subject=subject_ctx or None,
+                periodo=periodo_ctx,
+            )
+            res_c['origen'] = origen
+            if comp.get('actividad'):
+                res_c['actividad'] = comp['actividad']
+            if comp.get('requirement_id'):
+                res_c['requirement_id'] = comp['requirement_id']
+            if res_c.get('estado') == 'descartado':
+                discarded.append(res_c)
+            else:
+                re_resolved.append(res_c)
+        except Exception:
+            if comp.get('estado') != 'descartado':
+                re_resolved.append(comp)
+
+    res_data['resolved_didactic_components'] = re_resolved
+    if discarded:
+        existentes = list(res_data.get('discarded_didactic_components') or [])
+        vistos = {(item.get('tipo'), item.get('motivo_descarte')) for item in existentes if isinstance(item, dict)}
+        for item in discarded:
+            clave = (item.get('tipo'), item.get('motivo_descarte'))
+            if clave not in vistos:
+                existentes.append(item)
+                vistos.add(clave)
+        res_data['discarded_didactic_components'] = existentes
+
+
 class LocalOnly(BaseHTTPMiddleware):
     def __init__(self, app, *, token, port, allowed_hosts=None):
         super().__init__(app)
@@ -278,6 +356,7 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
 
     async def run(request):
         result = await run_in_threadpool(get_run, ws.db, request.path_params['id'])
+        await run_in_threadpool(_re_resolver_componentes_didacticos, result)
         display_title = result.get('display_title') or (result.get('request') or {}).get('display_title') or (result.get('request') or {}).get('question', 'propuesta')
         from docente_ai.web.workspace import slug
         title_slug = slug(display_title)
@@ -306,32 +385,6 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
             from docente_ai.teaching.fichas import get_ficha_for_run
             ficha_data = get_ficha_for_run(result)
         out = {k: result.get(k) for k in ('id', 'status', 'created_at', 'request', 'result', 'evidence', 'warnings', 'error', 'review', 'display_title', 'original_topic')}
-        res_data = out.get('result')
-        if isinstance(res_data, dict):
-            did_comps = res_data.get('didactic_components') or res_data.get('resolved_didactic_components') or []
-            if did_comps:
-                from docente_ai.music.didactic import resolver_componente_didactico
-                re_resolved = []
-                for comp in did_comps:
-                    tipo = comp.get('tipo')
-                    parametros = comp.get('parametros', {})
-                    origen = comp.get('origen', 'llm')
-                    try:
-                        res_c = resolver_componente_didactico(
-                            tipo,
-                            parametros,
-                            evidence=out.get('evidence'),
-                            claims=res_data.get('claims'),
-                            visualizaciones=res_data.get('visualizations'),
-                        )
-                        res_c['origen'] = origen
-                        if comp.get('actividad'):
-                            res_c['actividad'] = comp.get('actividad')
-                        re_resolved.append(res_c)
-                    except Exception:
-                        re_resolved.append(comp)
-                if re_resolved:
-                    res_data['resolved_didactic_components'] = re_resolved
         out['ficha'] = ficha_data
         out['ficha_ejemplos'] = result.get('ficha_ejemplos') or []
         from docente_ai.generation.render import enriquecer_run_respaldo_bibliografico

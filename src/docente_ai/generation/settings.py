@@ -39,6 +39,7 @@ class GenerationSettings:
     data_residency: str = ''
     response_format: str = ''
     remote_consent: str = ''
+    rerank_parallelism: int = 4
     enable_review: bool = False
     review_repair_min_score: int = 2
     review_repair_total_score: int = 15
@@ -86,6 +87,8 @@ class GenerationSettings:
             value = getattr(self, key)
             if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
                 raise ValueError(f'{key} debe ser un número entre {low} y {high}.')
+        if type(self.rerank_parallelism) is not int or not 1 <= self.rerank_parallelism <= 16:
+            raise ValueError('rerank_parallelism debe ser un entero entre 1 y 16.')
         if type(self.think) is not bool:
             raise ValueError('think debe ser true o false.')
         if type(self.enable_review) is not bool:

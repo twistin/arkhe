@@ -51,6 +51,7 @@ RESPONSE_SCHEMA = {
 def response_schema(messages, base_schema=None):
     payload = None
     claim_limit = None
+    patch_schema = None
     for message in messages:
         if message.get('role') != 'user':
             continue
@@ -60,8 +61,12 @@ def response_schema(messages, base_schema=None):
             continue
         if isinstance(value, dict) and isinstance(value.get('sources'), list):
             payload = value
+        if isinstance(value, dict) and value.get('repair') is True:
+            patch_schema = value.get('patch_schema')
         if isinstance(value, dict) and value.get('repair') is True and value.get('max_claims') == 5:
             claim_limit = 5
+    if patch_schema is not None:
+        return deepcopy(patch_schema)
     if base_schema is None and payload and 'context' in payload:
         from docente_ai.agents.pedagogy import RESPONSE_SCHEMA as base_schema
     schema = deepcopy(base_schema or RESPONSE_SCHEMA)

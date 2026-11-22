@@ -3,9 +3,11 @@
 from docente_ai.generation.live import generate_live, emit_live
 from copy import deepcopy
 import json
+import re
+import time
 
 from docente_ai.generation.errors import RecoverableGenerationError, GenerationLengthError
-from docente_ai.generation.prompt import compact
+from docente_ai.generation.prompt import compact, response_schema
 from docente_ai.generation.validation import unique_object, fail, ResponseValidationError, EvidenceCardinalityError, QuoteResolutionError
 
 
@@ -47,10 +49,103 @@ def sanitize(content):
     return (compact(data) if removed else content), removed
 
 
+def preparar_parche(raw, error, messages):
+    """Deriva una única ruta existente y su esquema del contrato original."""
+    match = re.search(r'(?:claims|visualizations|(?:plan\.)?activities|plan\.objectives)\[\d+\](?:\.[a-z_]+(?:\[\d+\])?)*', str(error))
+    if not match:
+        return None
+    ruta = match.group(0)
+    if ruta.startswith('activities'):
+        ruta = 'plan.' + ruta
+    if not re.search(r'\.(?:evidence|student_summary|student_task|deliverable|solution|teacher_notes|text|title)$', ruta) and '.evidence' not in ruta:
+        return None
+    if '.evidence' in ruta:
+        ruta = ruta.split('.evidence')[0] + '.evidence'
+    partes = re.findall(r'[a-z_]+|\d+', ruta)
+    try:
+        documento = json.loads(raw, object_pairs_hook=unique_object)
+        esquema = response_schema(messages)
+        valor = documento
+        for parte in partes:
+            if parte.isdigit():
+                valor = valor[int(parte)]
+                esquema = esquema['items']
+            else:
+                valor = valor[parte]
+                esquema = esquema['properties'][parte]
+        esquema = deepcopy(esquema)
+        if isinstance(error, QuoteResolutionError):
+            # No se pueden sustituir las evidencias por citas de otra fuente.
+            fuentes = {item['source_id'] for item in valor if isinstance(item, dict) and isinstance(item.get('source_id'), str)}
+            opciones = esquema.get('items', {}).get('anyOf', [])
+            opciones = [item for item in opciones if item['properties']['source_id'].get('const') in fuentes]
+            if not opciones:
+                return None
+            esquema['items'] = {'anyOf': opciones}
+        cerrado = {'type': 'object', 'additionalProperties': False,
+                   'properties': {ruta: esquema}, 'required': [ruta]}
+        return documento, ruta, partes, cerrado
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def validar_fragmento(valor, esquema):
+    """Comprueba los tipos y límites del subconjunto usado por los parches."""
+    if 'anyOf' in esquema:
+        for opcion in esquema['anyOf']:
+            try:
+                validar_fragmento(valor, opcion)
+                return
+            except ResponseValidationError:
+                pass
+        fail('El fragmento no corresponde a ninguna evidencia autorizada.')
+    if 'const' in esquema and valor != esquema['const']:
+        fail('El parche cambia una fuente autorizada.')
+    if 'enum' in esquema and valor not in esquema['enum']:
+        fail('Valor del parche fuera del contrato.')
+    tipo = esquema.get('type')
+    tipos = {'object': dict, 'array': list, 'string': str, 'integer': int, 'boolean': bool, 'null': type(None)}
+    if tipo in tipos and type(valor) is not tipos[tipo]:
+        fail('Tipo incorrecto en el parche.')
+    if isinstance(valor, dict):
+        propiedades = esquema.get('properties', {})
+        if not set(esquema.get('required', [])).issubset(valor):
+            fail('Faltan campos obligatorios en el parche.')
+        if esquema.get('additionalProperties') is False and set(valor) - set(propiedades):
+            fail('Campos no permitidos en el parche.')
+        for campo, item in valor.items():
+            validar_fragmento(item, propiedades.get(campo, {}))
+    if isinstance(valor, list):
+        if not esquema.get('minItems', 0) <= len(valor) <= esquema.get('maxItems', 100000):
+            fail('Longitud de lista inválida en el parche.')
+        for item in valor:
+            validar_fragmento(item, esquema.get('items', {}))
+    if isinstance(valor, str) and not esquema.get('minLength', 0) <= len(valor) <= esquema.get('maxLength', 100000):
+        fail('Longitud de texto inválida en el parche.')
+
+
+def fusionar_parche(raw, pendiente):
+    documento, ruta, partes, esquema = pendiente
+    parche = json.loads(raw, object_pairs_hook=unique_object,
+                         parse_constant=lambda _: fail('Constante JSON inválida.'))
+    if not isinstance(parche, dict) or set(parche) != {ruta}:
+        fail('El parche debe contener exclusivamente la ruta autorizada.')
+    # Validación del esquema cerrado, además de la revalidación documental completa.
+    validar_fragmento(parche, esquema)
+    fusionado = deepcopy(documento)
+    destino = fusionado
+    for parte in partes[:-1]:
+        destino = destino[int(parte)] if parte.isdigit() else destino[parte]
+    ultima = partes[-1]
+    destino[int(ultima) if ultima.isdigit() else ultima] = parche[ruta]
+    return compact(fusionado)
+
+
 def generate_validated(generator, messages, validator, metrics, *, check, report, sanitize_response=False, on_dialogue=None):
     dialogue = deepcopy(messages)
     attempts = metrics.setdefault('attempts', [])
     reduced = False
+    pendiente = None
     for attempt in range(3):
         raw, response_metrics, removed = '', {}, []
         try:
@@ -58,11 +153,20 @@ def generate_validated(generator, messages, validator, metrics, *, check, report
             if on_dialogue:
                 on_dialogue(dialogue)
             emit_live('attempt', attempt=attempt + 1, total=3)
-            response = generate_live(generator, dialogue,
-                                     lambda text: emit_live('token', text=text, attempt=attempt + 1))
+            inicio = time.monotonic()
+            try:
+                response = generate_live(generator, dialogue,
+                                         lambda text: emit_live('token', text=text, attempt=attempt + 1))
+            finally:
+                metrics.setdefault('stage_seconds', {}).setdefault('generation', []).append(round(time.monotonic() - inicio, 4))
             emit_live('usage', attempt=attempt + 1, tokens=response['metrics'].get('eval_count'))
             raw, response_metrics = response['content'], response['metrics']
             check()
+            if pendiente:
+                try:
+                    raw = fusionar_parche(raw, pendiente)
+                except (ValueError, TypeError, KeyError, IndexError) as error:
+                    raise ResponseValidationError('Parche inválido; devuelve el documento completo.') from error
             candidate, removed = sanitize(raw) if sanitize_response else (raw, [])
             report('Comprobando el contrato y las citas exactas')
             try:
@@ -85,6 +189,19 @@ def generate_validated(generator, messages, validator, metrics, *, check, report
             check()
             emit_live('repair', attempt=attempt + 2, total=3, error_type=exc.error_type)
             report(f'Reparando respuesta · intento {attempt + 2} de 3')
+            if pendiente:
+                pendiente = None
+            else:
+                # Reservar siempre una llamada para regeneración si el parche falla.
+                pendiente = preparar_parche(raw, exc, messages) if attempt == 0 else None
+                if pendiente:
+                    instruction = {'repair': True, 'error_type': exc.error_type,
+                                   'instruction': 'Corrige solo la ruta indicada: ' + str(exc) +
+                                   ' Devuelve un objeto {ruta: valor}, sin otros campos. Usa exclusivamente los quote_XXX permitidos de cada fuente.',
+                                   'patch_schema': pendiente[3]}
+                    dialogue.extend([{'role': 'assistant', 'content': raw},
+                                     {'role': 'user', 'content': compact(instruction)}])
+                    continue
             instruction = {'repair': True, 'error_type': exc.error_type,
                            'instruction': 'Corrige el error: ' + str(exc) + ' Devuelve de nuevo el objeto JSON completo. Usa solo las fuentes y quote_XXX originales; no inventes citas.'}
             if isinstance(exc, EvidenceCardinalityError):

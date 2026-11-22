@@ -130,7 +130,7 @@ export function studentVisualHTML(visual) {
 }
 
 export function renderDidacticSection(run, options = {}) {
-  const comps = run.result?.resolved_didactic_components || [];
+  const comps = (run.result?.resolved_didactic_components || []).filter(dc => dc && dc.estado !== 'descartado');
   if (!comps.length) return '';
   const filtered = comps.filter(dc => !(options.skipTimeline && dc.tipo === 'linea_temporal'));
   if (!filtered.length) return '';
@@ -180,7 +180,8 @@ export function studentDocumentHTML(run) {
   const fichaConceptos = isFichaVerified ? (run.ficha?.conceptos || []) : [];
   const requirements = run.result?.requirements || run.request?.pedagogy?.requirements ||
     run.request?.requirements || [];
-  const resolvedComps = run.result?.resolved_didactic_components || [];
+  const resolvedComps = (run.result?.resolved_didactic_components || [])
+    .filter(dc => dc && dc.estado !== 'descartado');
   let elapsed = 0;
 
   // Fuentes deduplicadas por autor para el pie

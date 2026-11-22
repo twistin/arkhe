@@ -26,7 +26,7 @@ Estructura JSON:
 - plan: objectives (2-5), difficulty, activities (2-5: title, teacher_notes, student_task en 2ª persona, grouping, deliverable, solution, minutes que suman duration_minutes, claim_ids), resources (1-5), assessment y observations. Las actividades trabajan sobre los ejemplos musicales y los esquemas, no solo sobre texto.
 - coverage: requisitos ("R1"-"RN") con status ("cubierto", "sin_fuentes" o "parcial"), claim_ids y note. Con recursos_disponibles resueltos, remite a ellos en las secciones y márcalos "cubierto".
 - visualizations: 0 a 2 esquemas (type, title, items [{"label","detail"}], caption, evidence) solo si ordenan información (cronología, comparación de géneros o escuelas).
-- didactic_components: 0 a 3 componentes calculables ("tetracordos", "gran_sistema_perfecto", "monocordio", "escalera_intervalos", "linea_temporal") con tipo y parametros, solo si el tema los requiere.
+- didactic_components: 0 a 3 ("tetracordos", "gran_sistema_perfecto", "monocordio", "escalera_intervalos", "linea_temporal") con tipo y parametros ([] salvo Antigüedad/Edad Media o linea_temporal con inicio/fin e hitos).
 Nunca escribas notación musical. Devuelve solo JSON.'''
 
 
@@ -40,7 +40,7 @@ RESOURCE_ITEM_SCHEMA = {
             'type': 'object',
             'properties': {
                 'recurso': TEXT,
-                'tipo': {'enum': ['partitura', 'grabacion', 'texto', 'imagen', 'dato']},
+                'tipo': {'type': 'string', 'enum': ['partitura', 'grabacion', 'texto', 'imagen', 'dato']},
                 'pendiente': {'type': 'boolean'},
             },
             'required': ['recurso', 'tipo'],
@@ -356,6 +356,31 @@ def normalize_claims(claims):
     return normalized
 
 
+def validar_soluciones_cronologicas(data, context):
+    """Rechaza inversiones explícitas y remite las soluciones al cálculo previo."""
+    from docente_ai.music.didactic import FIGURAS_HISTORICAS_GRIEGAS, PATRONES_AUTORES
+    recursos = {key: value for key, value in (context.get('recursos_disponibles') or {}).items()
+                if value.get('tipo') == 'linea_temporal'}
+    fechas = {key: value['ano_numerico'] for key, value in FIGURAS_HISTORICAS_GRIEGAS.items()}
+    for recurso in recursos.values():
+        for hito in recurso.get('hitos', []):
+            if hito.get('key') in fechas and isinstance(hito.get('ano_numerico'), int):
+                fechas[hito['key']] = hito['ano_numerico']
+    for index, actividad in enumerate((data.get('plan') or {}).get('activities', [])):
+        texto = ' '.join(str(actividad.get(key, '')) for key in ('title', 'student_task', 'instructions'))
+        if not re.search(r'l[ií]nea.*(?:tiempo|temporal)|cronolog|orden.*autor', texto, re.I):
+            continue
+        solucion = actividad.get('solution', '')
+        nombres = sorted((m.start(), key) for key, patron in PATRONES_AUTORES.items()
+                         for m in patron.finditer(solucion) if key in fechas)
+        if any(fechas[a[1]] > fechas[b[1]] for a, b in zip(nombres, nombres[1:])):
+            fail(f'plan.activities[{index}].solution invierte el orden de la cronología conocida; remite al componente calculado.')
+        if recursos and 'solution' in actividad:
+            remision = 'Orden y fechas: ver la línea temporal de la guía'
+            if remision not in solucion:
+                actividad['solution'] = solucion.rstrip() + '\n\n' + remision
+
+
 def validate(content, evidence, context, *, retry: bool = True):
     check_no_musical_notation(content)
     try:
@@ -593,6 +618,8 @@ def validate(content, evidence, context, *, retry: bool = True):
         if len(set(ids)) != len(ids):
             fail('Vínculos de contenido duplicados.')
 
+    validar_soluciones_cronologicas(data, context)
+
     actual_total = sum(a.get('minutes', 0) for a in activities)
     expected_total = context['duration_minutes']
     if actual_total != expected_total:
@@ -693,95 +720,47 @@ def validate(content, evidence, context, *, retry: bool = True):
                         'Elimínalo o vincúlalo a un requisito en coverage.'
                     )
 
-        # Comprobación determinista de omisiones en requisitos de línea temporal o autores:
-        # Si un requisito pide cronología, línea temporal o autores, extrae los nombres de autores canónicos
-        # que aparezcan en los pasajes de evidencia enviados al modelo. Si alguno no figura en la propuesta
-        # (claims, línea temporal/visualizaciones o plan) ni en una nota de coverage que justifique su exclusión,
-        # devolver a reparación con la lista concreta.
-        from docente_ai.teaching.terms import find_canonical_authors_in_text
-        TIMELINE_AUTHOR_KEYWORDS = re.compile(
-            r'\b(?:l[ií]nea\s+de\s+tiempo|cronolog[íi]a|timeline|autores|principales\s+autores|pensadores|te[óo]ricos)\b',
-            re.IGNORECASE
-        )
-        timeline_reqs = [
-            r for r in requirements
-            if TIMELINE_AUTHOR_KEYWORDS.search(r.get('description', ''))
-        ]
-        if timeline_reqs and evidence:
-            # Extraer autores canónicos presentes en los pasajes de evidencia enviados
-            all_evidence_text = ' '.join(
-                s.get('text', '') or ' '.join(p.get('text', '') for p in s.get('passages', []))
-                for s in evidence
-            )
-            canonical_in_sources = find_canonical_authors_in_text(all_evidence_text)
-            if canonical_in_sources:
-                # Comprobar dónde aparecen en la propuesta generada
-                # 1. En el texto de claims
-                claims_text = ' '.join(c.get('text', '') for c in data.get('claims', []))
-                # 2. En las visualizaciones (línea temporal / esquemas)
-                viz_text = ' '.join(
-                    str(v.get('title', '')) + ' ' + ' '.join(str(item.get('label', '')) + ' ' + str(item.get('detail', '')) for item in v.get('items', []))
-                    for v in data.get('visualizations', []) or []
-                )
-                # 3. En las notas de coverage para los requisitos de timeline
-                cov_notes = ' '.join(
-                    cov_by_id[r['id']].get('note', '')
-                    for r in timeline_reqs
-                    if r['id'] in cov_by_id
-                )
-                # 4. En observaciones generales si las hubiera
-                obs_text = str(top_level_obs or '')
-
-                proposal_coverage_corpus = f"{claims_text} {viz_text} {cov_notes} {obs_text}"
-                omitted_authors = []
-                for author in sorted(canonical_in_sources):
-                    author_in_proposal = bool(find_canonical_authors_in_text(proposal_coverage_corpus).intersection({author}))
-                    if not author_in_proposal:
-                        omitted_authors.append(author)
-
-                if omitted_authors:
-                    msg = (
-                        f'Autores presentes en las fuentes y no incluidos: {", ".join(omitted_authors)}. '
-                        f'Deben incluirse en la línea temporal o documentarse con una nota de cobertura '
-                        f'en el requisito que justifique su exclusión o falta de desarrollo.'
-                    )
-                    if retry:
-                        fail(f'Omisión en la línea temporal / autores canónicos documentados en las fuentes: {", ".join(omitted_authors)}.')
-                    else:
-                        # Si tras la ronda de reparación persisten omisiones, no abortar la propuesta:
-                        # marcar cobertura en estado parcial y registrar el aviso visible para la guía docente.
-                        aviso = f"Autores presentes en las fuentes y no incluidos: {', '.join(omitted_authors)}"
-                        for r in timeline_reqs:
-                            if r['id'] in cov_by_id:
-                                cov_item = cov_by_id[r['id']]
-                                cov_item['status'] = 'parcial'
-                                prev_note = cov_item.get('note') or ''
-                                if aviso not in prev_note:
-                                    cov_item['note'] = (prev_note + f' | {aviso}').strip(' |')
-                        # Añadir aviso a observaciones del plan para que aparezca visible en la guía docente
-                        plan = data.get('plan')
-                        if isinstance(plan, dict):
-                            obs_prev = plan.get('observations') or ''
-                            if aviso not in obs_prev:
-                                plan['observations'] = (obs_prev + f' · {aviso}').strip(' ·')
-
-            # Si el profesor o los requisitos mencionan autores canónicos y alguno no figura en las fuentes:
-            requested_authors = find_canonical_authors_in_text(
-                ' '.join(r.get('description', '') for r in requirements) + ' ' + str(context.get('teacher_criteria', ''))
-            )
-            authors_without_sources = requested_authors - canonical_in_sources
-            if authors_without_sources:
-                aviso_sin_fuentes = f"Fuentes no documentan pasajes específicos para: {', '.join(sorted(authors_without_sources))}"
-                for r in timeline_reqs:
-                    if r['id'] in cov_by_id:
-                        cov_item = cov_by_id[r['id']]
-                        prev_note = cov_item.get('note') or ''
-                        if aviso_sin_fuentes not in prev_note:
-                            cov_item['note'] = (prev_note + f' | {aviso_sin_fuentes}').strip(' |')
 
     elif coverage is not None:
         if not isinstance(coverage, list):
             fail('coverage debe ser una lista.')
+
+    # Solo el texto literal del profesor puede convertir un autor en obligatorio.
+    from docente_ai.teaching.terms import find_canonical_authors_in_text
+    texto_profesor = ' '.join([str(context.get('topic', '')), str(context.get('teacher_criteria', '')),
+                               *(r.get('cita_profesor', '') for r in (context.get('requirements') or []))])
+    solicitados = find_canonical_authors_in_text(texto_profesor)
+    corpus = ' '.join(c.get('text', '') for c in data.get('claims', []))
+    corpus += ' ' + json.dumps({key: data.get(key) for key in ('plan', 'coverage', 'visualizations')}, ensure_ascii=False)
+    for recurso in (context.get('recursos_disponibles') or {}).values():
+        if recurso.get('tipo') == 'linea_temporal':
+            corpus += ' ' + ' '.join(h.get('autor', '') for h in recurso.get('hitos', []))
+    presentes = find_canonical_authors_in_text(corpus)
+    omitidos = solicitados - presentes
+    if omitidos:
+        aviso = 'Autores solicitados por el profesor ausentes de la propuesta: ' + ', '.join(sorted(omitidos))
+        if retry:
+            fail(aviso)
+        data.setdefault('warnings', []).append(aviso)
+        observaciones = data['plan'].get('observations') or ''
+        data['plan']['observations'] = (observaciones + '\n' + aviso).strip()
+        afectados = {r['id'] for r in requirements
+                     if find_canonical_authors_in_text(r.get('cita_profesor', '') + ' ' + r.get('description', '')) & omitidos}
+        # Si el nombre solo figura en tema o criterios, asociarlo al requisito
+        # de autores/cronología; en ausencia de este, reflejarlo en la cobertura.
+        if not afectados:
+            afectados = {r['id'] for r in requirements if r.get('ejecutor') == 'linea_temporal'
+                          or re.search(r'autor|cronolog|l[ií]nea.*(?:tiempo|temporal)', r.get('description', ''), re.I)}
+        if not afectados:
+            afectados = {r['id'] for r in requirements}
+        for item in data.get('coverage') or []:
+            if item.get('requirement_id') in afectados:
+                item['status'] = 'parcial'
+                item['note'] = ((item.get('note') or '') + ' | ' + aviso).strip(' |')
+    documentados = find_canonical_authors_in_text(' '.join(s.get('text', '') for s in evidence))
+    adicionales = documentados - solicitados - presentes
+    if adicionales:
+        data.setdefault('warnings', []).append('Autores documentados no solicitados y no incluidos: ' + ', '.join(sorted(adicionales)))
 
     if 'music_requests' in data:
         m_reqs = data['music_requests']

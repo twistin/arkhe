@@ -502,6 +502,7 @@ def test_grecia_requirements_extraction_and_coverage_validation(corpus):
 
     # Cobertura completa: todos los requisitos mapeados
     prop['coverage'] = [{'requirement_id': rid, 'status': 'cubierto', 'claim_ids': [1]} for rid in req_ids]
+    prop['plan']['observations'] = 'Autores solicitados sin pasajes específicos: Pitágoras, Aristóxeno, Ptolomeo, Boecio y San Agustín.'
     valid_res = validate(json.dumps(prop), evidence, context)
     assert len(valid_res['coverage']) == len(reqs)
 
@@ -633,8 +634,12 @@ def test_validate_timeline_canonical_authors_omission():
     }]
 
 
-    # Debe fallar porque Platón y Aristóteles están en las fuentes y se omitieron sin nota explicativa
-    with pytest.raises(Exception, match='Omisión en la línea temporal / autores canónicos'):
+    # Los autores no solicitados no obligan a regenerar ni a ampliar la clase.
+    validated = validate(json.dumps(prop), evidence, context)
+    assert validated['status'] == 'answered'
+    assert 'Aristóteles, Platón' in validated['warnings'][0]
+    context['requirements'][0]['cita_profesor'] = 'Incluir a Platón'
+    with pytest.raises(Exception, match='Autores solicitados'):
         validate(json.dumps(prop), evidence, context)
 
     # Si se incluye una nota de coverage justificando la omisión o si se incluyen en la cronología, pasa:
@@ -716,28 +721,11 @@ def test_validate_timeline_canonical_authors_resilience_after_repair():
     validated = validate(json.dumps(prop), evidence, context, retry=False)
     assert validated['status'] == 'answered'
 
-    # La cobertura para R1 debe haber pasado a 'parcial' y contener el aviso
+    # Una omisión de autores no pedidos no degrada la cobertura ni el material.
     cov_r1 = next(item for item in validated['coverage'] if item['requirement_id'] == 'R1')
-    assert cov_r1['status'] == 'parcial'
-    assert 'Autores presentes en las fuentes y no incluidos: Aristóteles, Platón' in cov_r1['note']
-
-    # Las observaciones del plan deben contener el aviso visible para la guía docente
-    assert 'Autores presentes en las fuentes y no incluidos: Aristóteles, Platón' in validated['plan']['observations']
-
-    # Renderizado en la guía docente: debe verse el estado Parcial y el aviso
-    run_dict = {
-        'id': 'run-test-resilience',
-        'request': {
-            'question': 'Teoría musical griega',
-            'pedagogy': context,
-            'requirements': context['requirements']
-        },
-        'result': validated,
-        'evidence': evidence
-    }
-    rendered = render(run_dict)
-    assert 'Parcial' in rendered
-    assert 'Autores presentes en las fuentes y no incluidos: Aristóteles, Platón' in rendered
+    assert cov_r1['status'] == 'cubierto'
+    assert 'Aristóteles, Platón' in validated['warnings'][0]
+    assert validated['plan']['observations'] == prop['plan']['observations']
 
 
 def test_validate_rejects_source_meta_talk_in_student_materials():

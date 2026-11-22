@@ -167,6 +167,7 @@ def resolver_fulfillment_requisitos(
     topic: str | None = None,
     subject: str | None = None,
     periodo: str | None = None,
+    hay_fuentes_biblioteca: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Resuelve deterministamente antes del LLM todos los requisitos que no son texto_fuentes:
     - componentes_calculados: calculados y con SVGs listos (o descartados si no son aplicables o parámetros inválidos)
@@ -328,7 +329,9 @@ def resolver_fulfillment_requisitos(
 
         # 4. LÍNEA TEMPORAL
         elif ejecutor == 'linea_temporal':
-            params_lt = req.get('parametros') or {}
+            # Las fechas y el orden proceden del resolvedor y de las fuentes,
+            # nunca de una cronología libre propuesta por el modelo.
+            params_lt = {key: value for key, value in (req.get('parametros') or {}).items() if key != 'hitos'}
             res_lt = resolver_componente_didactico(
                 'linea_temporal',
                 params_lt,
@@ -353,7 +356,7 @@ def resolver_fulfillment_requisitos(
                     'svg': res_lt.get('svg'),
                     'descripcion_para_llm': (
                         f"Línea temporal con {len(hitos)} tratadistas o figuras históricas documentadas. "
-                        "Remitir al esquema cronológico en la propuesta."
+                        "La solución de la actividad debe remitir a este componente calculado, sin reescribir fechas."
                     ),
                 }
                 fulfillment.append({
@@ -376,11 +379,24 @@ def resolver_fulfillment_requisitos(
 
         # 6. TEXTO FUENTES
         else:
-            # Comprobar si hay evidencia que mencione palabras clave del requisito
+            if evidence is None and hay_fuentes_biblioteca:
+                fulfillment.append({
+                    'requirement_id': r_id,
+                    'ejecutor': 'texto_fuentes',
+                    'estado': 'pendiente_busqueda',
+                    'artefacto_id': None,
+                    'falta': 'Se buscará en tus fuentes al generar',
+                })
+                continue
+
+            # Comprobar si hay evidencia asignada al requisito o con palabras clave coincidentes
             tiene_fuentes = False
             if evidence:
                 palabras_req = [w for w in re.findall(r'\b[a-z]{4,}\b', d_norm) if w not in ('explicar', 'describir', 'identificar', 'indicar', 'sistema', 'sobre')]
                 for ev in evidence:
+                    if ev.get('requirement_id') == r_id:
+                        tiene_fuentes = True
+                        break
                     t_ev = normalizar_texto(ev.get('text', '') + ' ' + ' '.join(str(p) for p in ev.get('passages', [])))
                     if any(p in t_ev for p in palabras_req):
                         tiene_fuentes = True

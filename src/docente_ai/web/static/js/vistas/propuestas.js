@@ -57,9 +57,11 @@ export function proximasSesionesGrupo(groupId, fromDate = null, limit = 8) {
 
   const upcoming = [];
   for (let i = 0; i < 90 && upcoming.length < limit; i++) {
-    const current = new Date(startRef.getTime() + i * 86400000);
+    const current = new Date(startRef);
+    current.setDate(startRef.getDate() + i);
     if (current < yearStart || current > yearEnd) continue;
-    const isoDate = current.toISOString().slice(0, 10);
+    const isoDate = [current.getFullYear(), String(current.getMonth() + 1).padStart(2, '0'),
+      String(current.getDate()).padStart(2, '0')].join('-');
     const isoDay = current.getDay() === 0 ? 7 : current.getDay();
 
     for (const rule of rules) {
@@ -451,8 +453,12 @@ function renderRequirementRow(r, fulfillment) {
   if (estado === 'cumplido') {
     const artLabel = f.artefacto_id ? ` (${f.artefacto_id})` : '';
     badgeHTML = `<span class="badge approved" title="Cumplido">${icon('check')} Listo${e(artLabel)}</span>`;
+  } else if (estado === 'pendiente_busqueda') {
+    const msg = f.falta || 'Se buscará en tus fuentes al generar';
+    badgeHTML = `<span class="badge pending" title="${e(msg)}">${icon('search')} Buscar en fuentes</span>`;
   } else if (estado === 'sin_fuentes') {
-    badgeHTML = `<span class="badge rejected" title="Sin fuentes en biblioteca">${icon('alert')} Sin fuentes</span>`;
+    const faltaTxt = f.falta || 'Sin fuentes en biblioteca';
+    badgeHTML = `<span class="badge rejected" title="${e(faltaTxt)}">${icon('alert')} Sin fuentes</span>`;
   } else if (estado === 'descartado') {
     const motivo = f.falta || 'Parámetros no válidos o fuera de ámbito';
     badgeHTML = `<span class="badge rejected" title="${e(motivo)}">${icon('close')} Descartado: ${e(motivo)}</span>`;
@@ -486,7 +492,8 @@ function renderRequirementRow(r, fulfillment) {
   ].join('') : '';
 
   return [
-    `<div class="requirement-row" data-id="${e(r.id)}" style="display: flex; flex-direction: column; `,
+    `<div class="requirement-row" data-id="${e(r.id)}" data-cita="${e(r.cita_profesor || '')}" ` +
+      `style="display: flex; flex-direction: column; `,
     `gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 0.75rem; `,
     `background: var(--surface);">`,
     `  <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">`,
@@ -518,6 +525,7 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
   let fulfillment = previewData?.fulfillment || [];
   const fichasAplicables = previewData?.fichas_aplicables || [];
   const errorDescomposicion = previewData?.error;
+  const errorDetalle = previewData?.error_detail;
   const sugerenciasGlobales = previewData?.sugerencias || [];
 
   function construirCuerpo() {
@@ -531,6 +539,10 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
         `    El sistema no ha podido descomponer tus indicaciones automáticamente. `,
         `    A continuación tienes el texto dividido por frases para que puedas revisarlo y editarlo como requisitos:`,
         `  </p>`,
+        ...(errorDetalle ? [
+          `  <p style="font-size: 0.82rem; margin-top: 0.35rem; margin-bottom: 0;">`,
+          `<strong>Motivo:</strong> ${e(errorDetalle)}</p>`
+        ] : []),
         `</div>`,
       ].join('');
     }
@@ -608,6 +620,18 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
     const addBtn = dialog.querySelector('#req-add-btn');
     const confirmBtn = dialog.querySelector('#req-confirm-btn');
 
+    function recogerRequisitosActuales() {
+      return Array.from(dialog.querySelectorAll('.requirement-row')).map((rEl, idx) => {
+        const cita = (rEl.dataset.cita || '').trim();
+        return {
+          id: `R${idx + 1}`,
+          description: rEl.querySelector('.req-description')?.value?.trim() || '',
+          ejecutor: rEl.querySelector('.req-ejecutor')?.value || 'texto_fuentes',
+          ...(cita ? { cita_profesor: cita } : {}),
+        };
+      }).filter(r => r.description.length > 0);
+    }
+
     if (addBtn) {
       addBtn.onclick = () => {
         const nextIdx = dialog.querySelectorAll('.requirement-row').length + 1;
@@ -617,6 +641,14 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
           ejecutor: 'texto_fuentes',
         };
         reqs.push(newReq);
+        if (fulfillment.some(x => x.estado === 'pendiente_busqueda')) {
+          fulfillment.push({
+            requirement_id: newReq.id,
+            ejecutor: 'texto_fuentes',
+            estado: 'pendiente_busqueda',
+            falta: 'Se buscará en tus fuentes al generar',
+          });
+        }
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = renderRequirementRow(newReq, fulfillment);
         const newRow = tempDiv.firstElementChild;
@@ -639,12 +671,7 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
           modalImportarMusicxmlCatalogo({
             work: workName,
             onDone: async () => {
-              const currentRows = Array.from(dialog.querySelectorAll('.requirement-row'));
-              const currentReqs = currentRows.map((rEl, idx) => ({
-                id: `R${idx + 1}`,
-                description: rEl.querySelector('.req-description')?.value?.trim() || '',
-                ejecutor: rEl.querySelector('.req-ejecutor')?.value || 'texto_fuentes',
-              })).filter(r => r.description.length > 0);
+              const currentReqs = recogerRequisitosActuales();
 
               const refreshed = await api('/planning/preview-requirements', {
                 ...propPayload,
@@ -664,12 +691,7 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
         confirmBtn.disabled = true;
         confirmBtn.textContent = 'Encolando propuesta…';
         try {
-          const currentRows = Array.from(dialog.querySelectorAll('.requirement-row'));
-          const finalReqs = currentRows.map((rEl, idx) => ({
-            id: `R${idx + 1}`,
-            description: rEl.querySelector('.req-description')?.value?.trim() || '',
-            ejecutor: rEl.querySelector('.req-ejecutor')?.value || 'texto_fuentes',
-          })).filter(r => r.description.length > 0);
+          const finalReqs = recogerRequisitosActuales();
 
           const fichasCheckboxes = Array.from(dialog.querySelectorAll('.ficha-checkbox'));
           const fichasExcluidas = fichasCheckboxes

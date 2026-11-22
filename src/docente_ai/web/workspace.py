@@ -35,7 +35,7 @@ from docente_ai.secrets import set_secret, delete_secret, secret_configured
 from docente_ai.llm.presets import PRESETS
 from docente_ai.library.service import import_document, list_documents, show_document, authorize_document, update_document, read_connection
 from docente_ai.rag.ollama import OllamaEmbedder
-from docente_ai.rag.service import index_library, representation
+from docente_ai.rag.service import eligible, index_library, representation
 from docente_ai.rag.settings import load_settings as rag_settings
 from docente_ai.record.service import (
     add_feedback as _add_feedback, add_progress as _add_progress,
@@ -627,6 +627,9 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
 
     def generate(self, data):
         question = label(data.get('question'), 'Tema o pregunta', 4000)
+        if data.get('exam_type'):
+            from docente_ai.generation.examenes import encargo_examen
+            question = encargo_examen(question, data['exam_type'], data.get('exam_count', 5))
         category = data.get('category', 'all')
         def progress(message):
             execution = current_execution()
@@ -671,6 +674,14 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
         question = data.get('question') or ''
         criteria = data.get('criteria') or ''
         subject = data.get('subject') or ''
+        if not subject and data.get('group') and self.db.is_file():
+            try:
+                cfg = read_config(self.db)
+                grp = next((g for g in cfg.get('groups', []) if g.get('id') == data['group']), None)
+                if grp:
+                    subject = grp.get('subject_id') or ''
+            except Exception:
+                pass
         from docente_ai.rag.planning import extract_requirements
         from docente_ai.teaching.fulfillment import resolver_fulfillment_requisitos
         from docente_ai.teaching.fichas import listar_fichas_aplicables, is_ficha_verified
@@ -696,8 +707,18 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
             reqs = extract_requirements(question, criteria, settings=settings, generator_factory=generator_factory)
             err_msg = getattr(reqs, 'error', None)
             sugs = getattr(reqs, 'sugerencias', [])
+        hay_fuentes_biblioteca = False
+        if self.db.is_file():
+            try:
+                with closing(read_connection(self.db)) as conn:
+                    if conn.execute('PRAGMA user_version').fetchone()[0] >= 2:
+                        categoria = data.get('category') if data.get('category') in ('all', 'documental', 'profesor') else 'all'
+                        hay_fuentes_biblioteca = bool(eligible(conn, subject=subject or None, category=categoria))
+            except Exception:
+                hay_fuentes_biblioteca = False
         fulfillment, recursos = resolver_fulfillment_requisitos(
-            reqs, self.db, evidence=None, root=self.root, topic=question, subject=subject
+            reqs, self.db, evidence=None, root=self.root, topic=question, subject=subject,
+            hay_fuentes_biblioteca=hay_fuentes_biblioteca,
         )
         fichas_raw = listar_fichas_aplicables(question, criteria, subject=subject, directory=self.root / 'config/fichas')
         fichas_info = [
@@ -714,6 +735,7 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
             'fulfillment': fulfillment,
             'fichas_aplicables': fichas_info,
             'error': err_msg,
+            'error_detail': getattr(reqs, 'detalle_error', None),
             'sugerencias': sugs,
         }
 
@@ -966,11 +988,20 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                 raise ValueError('La clave debe ser texto.')
             rag_model = data.get('embeddings') or rag_current.model
 
+            es_remoto = PRESETS.get(provider, {}).get('transport') == 'openai'
             changes = {'provider': provider, 'model': gen_model, 'base_url': data.get('base_url', '') if provider == 'custom' else '',
                        'data_residency': '', 'response_format': data.get('response_format', ''),
-                       'num_ctx': 65536 if PRESETS.get(provider, {}).get('transport') == 'openai' else 6144}
-            generation = replace(gen_current, **changes)
-            pedagogy = replace(ped_current, **changes)
+                       'num_ctx': 65536 if es_remoto else 6144}
+            generation = replace(
+                gen_current,
+                **changes,
+                max_output_tokens=(max(gen_current.max_output_tokens, 4096) if es_remoto else min(gen_current.max_output_tokens, 1536)),
+            )
+            pedagogy = replace(
+                ped_current,
+                **changes,
+                max_output_tokens=(max(ped_current.max_output_tokens, 8192) if es_remoto else min(ped_current.max_output_tokens, 1536)),
+            )
             if not generation.is_remote:
                 with OllamaGenerator(generation):
                     pass

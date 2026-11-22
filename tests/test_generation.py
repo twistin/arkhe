@@ -729,6 +729,31 @@ def test_topic_detection_boundaries_and_sources():
     }
     assert _is_15th_century_topic(run_ockeghem), "Debe activar polifonía con Ockeghem y misa cíclica"
 
+    # "Luis XV" en Barroco francés y términos compartidos en XVI/Barroco no deben activar siglo XV
+    run_luis_xv = {
+        'request': {'question': 'Barroco musical en la Francia de Luis XIV y Luis XV', 'pedagogy': {'teacher_criteria': ''}},
+        'result': {'claims': []}
+    }
+    assert not _is_15th_century_topic(run_luis_xv), "Luis XV no debe confundirse con siglo XV"
+
+    run_xvi_parodia = {
+        'request': {'question': 'La polifonía en el siglo XVI: misa parodia y cantus firmus', 'pedagogy': {'teacher_criteria': ''}},
+        'result': {'claims': []}
+    }
+    assert not _is_15th_century_topic(run_xvi_parodia), "La polifonía del siglo XVI no debe activar audiciones del XV"
+
+    run_bach_parodia = {
+        'request': {'question': 'Misa parodia en Bach', 'pedagogy': {'teacher_criteria': ''}},
+        'result': {'claims': []}
+    }
+    assert not _is_15th_century_topic(run_bach_parodia), "Misa parodia en Bach no debe activar siglo XV"
+
+    run_xv = {
+        'request': {'question': 'Polifonía del siglo XV', 'pedagogy': {'teacher_criteria': ''}},
+        'result': {'claims': []}
+    }
+    assert _is_15th_century_topic(run_xv), "El siglo XV explícito sí debe activar polifonía del XV"
+
 
 def test_activity_title_minute_stripping_and_section02_heading():
     from docente_ai.generation.render import render_student, render_pedagogy

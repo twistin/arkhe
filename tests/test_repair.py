@@ -54,7 +54,11 @@ class SequenceGenerator(FakeGenerator):
     (lambda p: {**p, 'claims': [{**p['claims'][0], 'evidence': [{'source_id': 'S1', 'quote': 'quote_001', 'page': 1}]}]}, 'extra_fields'),
 ])
 def test_reparable_luego_valido(corpus, mutation, error_type):
-    generator = SequenceGenerator([mutation(valid()), valid()])
+    salida = mutation(valid())
+    siguiente = {'claims[0].evidence': valid()['claims'][0]['evidence']} if error_type == 'quote_unresolved' else valid()
+    if error_type == 'extra_fields' and isinstance(salida, dict) and salida.get('claims') and 'page' in salida['claims'][0].get('evidence', [{}])[0]:
+        siguiente = {'claims[0].evidence': valid()['claims'][0]['evidence']}
+    generator = SequenceGenerator([salida, siguiente])
     result = run_ask(corpus, generator_factory=lambda _: generator)
     assert result['status'] == 'draft'
     assert len(list_runs(corpus[0])) == 1
@@ -65,7 +69,9 @@ def test_reparable_luego_valido(corpus, mutation, error_type):
     correction = json.loads(generator.dialogues[1][-1]['content'])
     assert correction['error_type'] == error_type and correction['repair'] is True
     assert generator.dialogues[1][-2]['role'] == 'assistant'
-    assert response_schema(generator.dialogues[1])['properties']['claims']['items']['properties']['evidence']['items']['anyOf'][0]['properties']['quote']['enum'] == ['quote_001']
+    schema = response_schema(generator.dialogues[1])
+    evidence_schema = schema['properties'].get('claims[0].evidence') or schema['properties']['claims']['items']['properties']['evidence']
+    assert evidence_schema['items']['anyOf'][0]['properties']['quote']['enum'] == ['quote_001']
 
 
 def test_dos_reintentos_y_nunca_borrador_invalido(corpus):

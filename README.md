@@ -180,12 +180,12 @@ de lo factual:
   y 3/4 (cuarta, *epítriton* 4:3, a 293,33 Hz exactos), con selector de afinación y audición de frecuencias exactas.
 - **Escalera de intervalos:** comparativa gráfica proporcional en cents de los tres géneros a escala matemática y visualización del pyknon.
 - **Línea temporal:** eje cronológico factual de siglos reales (a. C. / d. C.) sin solapamientos tipográficos, construido dinámicamente
-  a partir de los autores y fuentes documentales de la propuesta (Platón, Aristóteles, Aristóxeno, etc.). Si un autor solicitado
+  a partir de los autores y fuentes documentales de la propuesta (Platón, Aristóteles, Aristóxeno, etc.) en temas de la Antigüedad y Teoría Medieval, o a partir de los hitos fechados del propio periodo en épocas posteriores (evitando extraer tratadistas griegos por menciones tangenciales en libros del Barroco o siglos posteriores). Si un autor solicitado
   carece de fuente autorizada en biblioteca, se marca como `[sin fuente en la biblioteca]` en la guía docente y se excluye
   del material del alumnado.
 
 Solo los componentes basados en proporciones o estructura llevan el distintivo «✓ Calculado a partir de la teoría».
-Cada componente didáctico valida su ámbito cronológico y estilístico (`config/componentes_por_tema.yaml`): los componentes de la Antigüedad (`tetracordos`, `gran_sistema_perfecto`, `monocordio`) se restringen a su periodo histórico y se descartan con motivo visible en la guía docente si se solicitan para periodos posteriores (p. ej. siglo XVI). Asimismo, las fichas temáticas declaran su periodo de aplicación (`periodo`) y la pantalla «He entendido esto» permite al docente revisar y desmarcar fichas aplicables antes de generar.
+Cada componente didáctico valida su ámbito cronológico y estilístico (`config/componentes_por_tema.yaml`): los componentes de la Antigüedad (`tetracordos`, `gran_sistema_perfecto`, `monocordio`) se restringen a su periodo histórico y se descartan con motivo visible en la guía docente si se solicitan para periodos posteriores (p. ej. siglo XVI o Barroco). Asimismo, las fichas temáticas declaran su periodo de aplicación (`periodo`), derivan periodos incompatibles de forma automática y limpian numerales romanos de monarcas o capítulos (p. ej. «Luis XV») para no confundirlos con «siglo XV», permitiendo además desmarcar fichas aplicables en «He entendido esto» antes de generar; la detección de audiciones del siglo XV aplica las mismas guardas.
 Las partituras verificadas y de teoría calculable se integran directamente en el material del alumnado junto a
 la actividad que las utiliza (`activity_title`), mostrando las letras griegas de notación alfabética situadas
 estrictamente sobre las notas cuando el MusicXML contiene una segunda línea de texto (`verse n="2"`).
@@ -220,7 +220,7 @@ con el modelo seleccionado. La interfaz sirve sus recursos localmente, sin fuent
 tipográficas ni scripts externos. Ollama debe estar disponible para preparar
 documentos y calcular embeddings; también genera respuestas si eliges el preset local.
 
-Los presets son **Ollama**, **DeepSeek**, **Mistral** y **Endpoint personalizado**.
+Los presets son **Ollama**, **DeepSeek**, **Mistral**, **Gemini** y **Endpoint personalizado**.
 El adaptador remoto común usa `base_url`, `model` y la capacidad declarada
 `response_format`: `none`, `json_object` o `json_schema`. Los presets y capacidades
 por modelo son datos de `llm/presets.py`; no se instalan SDK adicionales.
@@ -228,6 +228,24 @@ Mistral utiliza `https://api.eu.mistral.ai/v1`, su [endpoint regional europeo](h
 El indicador permanente muestra la generación local o el proveedor y su residencia
 declarada: UE, fuera de la UE o desconocida. Esta etiqueta identifica el destino
 de inferencia; no certifica todas las condiciones de retención o subprocesamiento.
+
+Para probar Gemini en la aplicación local: abre **Ajustes → Motor de IA**, elige
+**Gemini**, conserva el modelo sugerido `gemini-3.8-flash` (también sugiere
+`gemini-3.6-flash` y `gemini-3.5-flash` o permite otro modelo compatible de tu cuenta),
+introduce tu clave
+oficial de [Google AI Studio](https://aistudio.google.com/apikey) (compatible con los
+créditos mensuales de Google Cloud incluidos en **Google AI Pro**, nunca con sesiones
+OAuth de consumo) y guarda. Confirma después el envío de pregunta y fragmentos antes de
+consultar. Al guardar un proveedor remoto desde Ajustes se reserva automáticamente un
+límite de salida amplio (`4096` tokens en Asistente y `8192` en Propuestas; al volver a
+Ollama local se acota de nuevo a `1536`) y se conserva el formato elegido en el selector.
+La integración utiliza el [endpoint compatible de Gemini](https://ai.google.dev/gemini-api/docs/openai)
+con `json_object` por defecto (o `json_schema` saneado automáticamente sin `strict`, con `type: string` en enumeraciones de texto, sin cotas de longitud/elementos ni uniones extensas de evidencias si lo eliges en
+Ajustes), sin streaming (`streaming: False`, evitando cortes prematuros de la capa SSE al devolver JSON, mientras conserva progreso por etapas, cancelación cooperativa, reparación y validación exacta de citas), `reasoning_effort` (`low`/`high`) en Gemini 2.5/3+ y omisión
+de `temperature: 0` en Gemini 3+, sin SDK adicional. La residencia se muestra como
+desconocida: este endpoint no declara aquí una garantía regional UE. El piloto
+alojado sigue limitado a Mistral UE. Esta integración no activa subagentes ni
+cambia los validadores de citas; su calidad debe evaluarse con propuestas reales.
 
 Antes de la primera consulta remota, la interfaz pide una confirmación explícita.
 Se guarda en los ajustes para ese proveedor, endpoint, modelo y capacidad de
@@ -250,8 +268,8 @@ forman parte del contenido que has seleccionado para enviar.
 Para proveedores remotos, Ajustes permite introducir o borrar la clave de API. El campo solo
 escribe: la API devuelve únicamente `api_key_configured`, nunca la credencial.
 Se guarda en el Llavero de macOS, servicio `docente-ai`, cuentas `deepseek_api_key`,
-`mistral_api_key` o `custom_api_key`. Las variables `DOCENTE_AI_DEEPSEEK_API_KEY`,
-`DOCENTE_AI_MISTRAL_API_KEY` y `DOCENTE_AI_CUSTOM_API_KEY` tienen prioridad; en otras plataformas es
+`mistral_api_key`, `gemini_api_key` o `custom_api_key`. Las variables `DOCENTE_AI_DEEPSEEK_API_KEY`,
+`DOCENTE_AI_MISTRAL_API_KEY`, `DOCENTE_AI_GEMINI_API_KEY` y `DOCENTE_AI_CUSTOM_API_KEY` tienen prioridad; en otras plataformas es
 la forma de configurarla. Borrar en Ajustes elimina la entrada del Llavero, pero
 no elimina una variable de entorno: si existe, seguirá figurando como configurada.
 Los YAML antiguos se migran al cargarse: primero se guarda la clave en el Llavero
@@ -930,6 +948,29 @@ uv run --locked docente-ai runs stats --limit 100
 uv run --locked docente-ai runs stats --limit 50 --json
 ```
 
+Cada ejecución registra `metrics.stage_seconds`: extracción de requisitos
+(`requirements`), consultas (`query_planning`), búsqueda (`retrieval`), relevancia
+(`rerank`), componentes calculados (`fulfillment`), generación (`generation`, una
+lista por intento) y revisión (`review`). `embedding_calls` cuenta las peticiones
+de vectores y `rerank_calls` las llamadas de relevancia, incluido el selector final.
+El informe de `scripts/run_eval.py` resume estas etapas y llamadas en una columna.
+`retrieval_seconds` conserva el tiempo agregado anterior para poder comparar.
+
+La recuperación agrupa los embeddings de consulta, variantes y requisitos en una
+petición. Los lotes remotos aprovechan el contexto configurado del proveedor y se
+procesan en paralelo (`generation.rerank_parallelism`, por defecto 4); Ollama
+continúa secuencial. Los fallos localizados se reparan mediante un parche validado
+antes de recurrir a una regeneración completa. La cronología se calcula por código
+y solo son obligatorios los autores nombrados por el profesor.
+
+Para evaluar Mistral con la configuración y el consentimiento del banco real:
+`uv run --locked python scripts/run_eval.py --provider mistral --model mistral-small-latest --case teoria-griega-seikilos`.
+La evaluación sin conexión usa únicamente ejemplos y fuentes sintéticas, importadas
+como `bibliografia` de tipo `texto_prueba` solo en la base temporal del banco. Los
+cuatro casos recorren recuperación, relevancia y generación falsa hasta `draft`;
+sus tiempos no representan la latencia de un proveedor real. La aplicación sigue
+excluyendo las fuentes de origen `generado_ia`.
+
 Las estadísticas leen únicamente estados y métricas; no necesitan prompts ni
 fuentes. La API equivalente es `GET /api/runs/stats?limit=100`.
 
@@ -1174,9 +1215,54 @@ El módulo `docente_ai.music` proporciona un conjunto de herramientas musicales 
 ## Extracción transparente de requisitos docentes
 
 - **Derivación estricta del texto del docente:** Los requisitos de aula se extraen exclusivamente del texto y criterios facilitados por el profesor, erradicando listas fijas y plantillas prefijadas.
-- **Cita obligatoria (`cita_profesor`):** Cada requisito descompuesto incluye como evidencia la subcadena literal del texto original de la que surge. Si la cita no se halla en las indicaciones del docente, el requisito se descarta.
+- **Cita obligatoria (`cita_profesor`):** Cada requisito descompuesto incluye como evidencia la subcadena literal del texto original de la que surge. Si la cita no se halla en las indicaciones del docente, el requisito se descarta. La pantalla «He entendido esto» conserva `cita_profesor` al editar o confirmar la propuesta.
+- **Estado previo según fuentes autorizadas:** En «He entendido esto», los requisitos de tipo `texto_fuentes` muestran *«Buscar en fuentes»* (`pendiente_busqueda`) cuando la materia cuenta con documentos autorizados en la biblioteca, reservando *«Sin fuentes»* para materias sin documentos autorizados o tras la recuperación semántica.
 - **Sugerencias desacopladas:** Cualquier enriquecimiento conceptual o propuesta de autores sugerida por el LLM se presenta aislada en un bloque diferenciado de sugerencias opcionales para aprobación explícita en «He entendido esto».
 - **Robustez y fallback por frases:** En caso de respuesta incompleta o error de formato, el sistema ejecuta un reintento correctivo con registro en logs. Si la descomposición automática no es posible, la interfaz divide el texto en frases para edición directa por el docente con el aviso *«No he podido descomponer tus indicaciones»*.
 
 
 
+
+### Diagnóstico de rechazos de Gemini
+
+Ante un HTTP 400 o 404 (tanto en objeto JSON como en array JSON `[{"error": ...}]`),
+el adaptador distingue clave inválida, condiciones de acceso
+del proyecto, parámetro de razonamiento rechazado, esquema de salida rechazado y modelo
+no admitido o no encontrado cuando Google identifica esos motivos. Muestra instrucciones
+en castellano, sin incluir el mensaje original del proveedor, que podría contener datos
+privados. Los rechazos 400 y 404 no se reintentan automáticamente, salvo en un único caso:
+cuando la petición se envió con `response_format=json_schema` y Gemini devuelve HTTP 400
+por rechazo del esquema, el adaptador degrada una sola vez a `json_object` (tanto en
+petición directa como en streaming). Por defecto Gemini usa `json_object`, y si seleccionas
+`json_schema` en Ajustes, `_adaptar_esquema_gemini` sanea el esquema (asegura `type: string`
+en enumeraciones de texto, omite enumeraciones no cadena, cotas de longitud/elementos y
+`strict`, y simplifica uniones multifuente de evidencias; el desplegable conserva la
+selección explícita tras guardar). La validación local de citas sigue siendo obligatoria en
+todos los modos. Un 400 sin motivo reconocible se presenta como parámetros rechazados, sin
+atribuirle una causa no confirmada. El mismo diagnóstico se aplica con y sin streaming.
+Además, el adaptador tolera cierres de stream sin `finish_reason` (o con `delta: null`
+final) cuando el objeto JSON está sintácticamente completo —manteniendo intacta la
+validación estricta del contrato y de las citas—, clasifica los errores embebidos en
+eventos SSE sin exponer mensajes privados y distingue cortes prematuros vacíos (con
+reintento único) de respuestas truncadas (`GenerationLengthError` o error de red con
+texto parcial no guardado).
+
+### Borradores de exámenes
+
+En Asistente puede elegirse consulta documental o examen de desarrollo, respuesta
+corta o tipo test, con entre 1 y 10 preguntas. El encargo solicita una sección para
+el alumnado y un solucionario docente; en test solicita cuatro opciones y una
+correcta. Reutiliza generación, recuperación y validación de citas existentes.
+La modalidad y cantidad se validan antes de generar; el cumplimiento pedagógico
+del borrador requiere revisión docente. Ambas secciones aparecen en el mismo
+resultado: deben separarse antes de distribuirlo. No hay corrección automática
+ni garantía automática de número de preguntas o de unicidad de la respuesta.
+
+Las próximas sesiones de propuestas conservan la fecha local del calendario al
+construir el valor del selector; no convierten la medianoche a UTC. El avance
+entre días utiliza fechas de calendario para respetar cambios de horario.
+
+Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
+proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
+texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
+se repite la petición ni se guarda un resultado parcial como válido.

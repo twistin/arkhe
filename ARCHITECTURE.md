@@ -585,10 +585,56 @@ En `pedagogy:7`, el validador exige marcar la modalidad práctica (`[Individual]
 
 | Tipo | Acción |
 |---|---|
-| `json_format`, `contract`, `extra_fields`, `invalid_enum`, `quote_unresolved` | Añadir respuesta anterior como assistant e instrucción determinista como user; validar el nuevo JSON completo |
+| `json_format`, `contract`, `extra_fields`, `invalid_enum`, `quote_unresolved` | Con ruta concreta reparable, solicitar `{ruta: valor}` mediante esquema cerrado; fusionar y validar el documento completo. Sin ruta o con parche inválido, regenerar el JSON completo |
 | `length` | Igual, pero exigir un máximo de cinco claims breves sin subir tokens; ajustar vínculos del plan a los claims nuevos |
 | `network`, `authorization`, `source_changed`, cancelación | Detener el flujo; no reparar contenido |
 | `context_budget`, identidad del modelo, otros fallos de proveedor | Detener; nunca recortar fuentes ni aceptar respuestas parciales |
+
+Los parches de evidencias solo pueden sustituir la lista del bloque afectado.
+En `quote_unresolved`, el esquema enumera los `quote_XXX` de las fuentes presentes
+en esa lista; no permite cambiar a otra fuente. Las rutas deben existir, no se
+admiten claves adicionales ni cambios fuera del fragmento autorizado. La fusión
+no sustituye al validador de citas exactas ni al de separación docente/alumnado.
+Un parche inválido consume un intento y el siguiente solicita el documento completo;
+el máximo sigue siendo tres llamadas. `record_prompt` conserva las instrucciones y
+respuestas de parche en el diálogo auditado, también al recurrir a regeneración.
+
+### Recuperación y latencia por etapas
+
+El estimador de entrada cuenta conservadoramente bytes UTF-8 como tokens e incluye
+mensajes y esquema. El antiguo contexto fijo de 6144, menos 1024 de salida y el
+margen, dejaba unos 4864 para entrada: un pasaje largo casi agotaba un lote.
+Los proveedores remotos conservan ahora `num_ctx` configurado para su contexto y
+reservan al menos 1024 tokens de salida (24 por candidato si es mayor).
+Los lotes usan clientes independientes y un máximo `rerank_parallelism` (4 por
+defecto), propagando el contexto de ejecución, eventos de relevancia y cancelación.
+Las tareas pendientes comprueban la cancelación antes de abrir cliente; los
+transportes activos mantienen sus abortadores. Ollama conserva el orden secuencial
+y `keep_alive`. Si la lista corta no supera `limit`, no se llama al selector final.
+
+Las consultas principal, variantes, requisitos y programación comparten un bloque
+de embeddings calculado al primer acceso, tras comprobar autorización y perfil.
+Cada búsqueda conserva sus filtros, nueva instantánea de autorización, dimensiones
+y `verify_original`; solo se reutilizan los vectores, nunca resultados autorizados.
+`metrics.stage_seconds` separa `requirements`, `query_planning`, `retrieval`,
+`rerank`, `fulfillment`, `generation` (lista por intento) y `review`.
+`embedding_calls` y `rerank_calls` cuentan las llamadas del flujo de recuperación;
+`retrieval_seconds` sigue incluyendo las etapas anteriores a la redacción.
+
+### Autores y cronología determinista
+
+Son obligatorios únicamente los autores nombrados en tema, criterios o citas
+literales `cita_profesor`, nunca nombres inferidos por la extracción de requisitos.
+Los autores adicionales presentes en pasajes y omitidos se anotan en `warnings`,
+sin provocar reparación ni degradar la cobertura. Los solicitados deben aparecer
+en la propuesta, una nota de cobertura o el componente calculado. Si siguen
+ausentes en el último intento (`retry=False`), se conserva el borrador con
+cobertura parcial del requisito, aviso en `plan.observations` y `warnings`.
+El ejecutor `linea_temporal` usa el resolvedor existente con pasajes y la ficha
+`cronologia_autores`, conserva su orden calculado y descarta hitos libres del
+modelo. El validador rechaza inversiones en soluciones cronológicas y conserva
+el texto de la solución válida, añadiendo «Orden y fechas: ver la línea temporal
+de la guía», sin identificadores internos. No se concede verificación a fichas ni ejemplos mediante este flujo.
 
 Se conserva el corpus seleccionado y se comprueba su autorización, versión,
 metadatos y original antes y después de cada generación y dentro de la transacción
@@ -630,7 +676,7 @@ en legacy_untyped. No se cambia el esquema SQLite ni se necesitan dependencias n
 
 `llm/presets.py` declara nombres, transporte, endpoint, residencia, nombre del
 secreto y capacidades por modelo. Ollama utiliza su adaptador local;
-DeepSeek, Mistral y custom utilizan `OpenAICompatibleGenerator`. `deepseek.py`
+DeepSeek, Mistral, Gemini y custom utilizan `OpenAICompatibleGenerator`. `deepseek.py`
 solo conserva aliases de importación para compatibilidad. El endpoint de Mistral
 es regional europeo (`https://api.eu.mistral.ai/v1`), según su
 [documentación regional](https://docs.mistral.ai/inference/regional-inference).
@@ -1037,10 +1083,11 @@ Para garantizar que cada indicación del profesor se resuelva deterministamente 
   - Los recursos resueltos se pasan al modelo como `recursos_disponibles` (`id` + qué muestra cada uno) para que el texto remita a ellos y las actividades trabajen directamente sobre sus figuras.
   - En la validación de `coverage`, cualquier requisito con fulfillment cumplido cuenta automáticamente como `cubierto` sin exigir claims ni citas textuales artificiales, prohibiendo que el validador o el modelo lo degraden a `parcial`.
 - **Pantalla interactiva «He entendido esto» y flujo de regeneración:**
+  - `preview_requirements` deduce `subject` desde el `group` seleccionado cuando no se pasa explícitamente, y consulta en SQLite mediante `eligible(...)` si existen fuentes autorizadas para esa materia. Cuando las hay, `resolver_fulfillment_requisitos` asigna a los requisitos `texto_fuentes` el estado `pendiente_busqueda` (*«Buscar en fuentes»*), reservando `sin_fuentes` para materias sin documentos autorizados o tras la recuperación semántica (donde también reconoce cualquier pasaje etiquetado con `requirement_id`, incluidas fuentes en otro idioma).
   - Antes de iniciar la generación (o al pulsar «Regenerar» en una propuesta previa), la interfaz despliega un modal interactivo donde el docente puede:
-    - Modificar la redacción de cada requisito.
+    - Modificar la redacción de cada requisito (conservando `cita_profesor` en `data-cita` al confirmar o refrescar).
     - Cambiar el ejecutor asignado mediante un selector desplegable con las 6 opciones.
-    - Eliminar o añadir requisitos atómicos.
+    - Eliminar o añadir requisitos atómicos (heredando `pendiente_busqueda` cuando la materia dispone de fuentes).
     - Importar directamente MusicXML al catálogo docente con título y compositor precargados para requisitos que requieran partitura.
   - La acción de regenerar preserva íntegra la propuesta anterior en la base de datos y genera una nueva propuesta con identificador `run_id` independiente.
 
@@ -1068,12 +1115,14 @@ Para evitar que propuestas de un periodo histórico incorporen conceptos, autore
 - **Validación de ámbito y parámetros en componentes didácticos (`music.didactic`):**
   - Cada componente didáctico define un ámbito cronológico y estilístico en `config/componentes_por_tema.yaml`. Los componentes matemáticos de la Antigüedad (`tetracordos`, `gran_sistema_perfecto`, `monocordio`) se restringen exclusivamente a la Antigüedad y Teoría Medieval.
   - Los resolvedores validan estrictamente sus parámetros: si un componente no puede representar lo pedido o sus parámetros son inválidos (p. ej. intervalos desconocidos), devuelve `estado: 'descartado'` con `motivo_descarte` visible en la guía docente y nunca cae a contenidos por defecto.
-  - `linea_temporal` respeta estrictamente los años de inicio/fin y los hitos del modelo o autores citados en la propuesta dentro de ese rango, sin arrastrar autores clásicos fuera de época.
+  - `linea_temporal` respeta estrictamente los años de inicio/fin y los hitos del modelo o autores citados en la propuesta dentro de ese rango, sin arrastrar autores clásicos fuera de época: tanto si `topic`/`subject`/`periodo` o `inicio >= 1000` como si los títulos de `claims` o `evidence` (sin contexto explícito de Antigüedad/Edad Media) presentan marcadores de periodos posteriores (`_detectar_periodo_posterior`), `construir_hitos_linea_temporal` no extrae `FIGURAS_HISTORICAS_GRIEGAS` desde pasajes o fuentes (descartando el componente si no hay hitos fechados de la época).
+  - Además, al servir una propuesta o cualquiera de sus exportaciones (`GET /api/runs/{id}`, `?student=1`, `?download=1`, `?presentation=1`), `_re_resolver_componentes_didacticos` (`web.app`) vuelve a resolver los componentes con el contexto completo (`topic`, `subject`, `periodo`) y excluye los descartados de `resolved_didactic_components` (y los renderizadores filtran defensivamente `estado != 'descartado'`), corrigiendo al vuelo ejecuciones ya guardadas en SQLite.
   - `escalera_intervalos` resuelve proporciones justas o pitagóricas para listas de intervalos con nombre, sin introducir tetracordos griegos salvo que se soliciten explícitamente.
 - **Supresión de la inyección global post-generación:**
   - Se elimina cualquier enriquecimiento indiscriminado post-generación por palabras clave globales. La asignación de componentes actúa exclusivamente por requisito previo en `extract_requirements`.
-- **Fichas por periodo y tema declarados (`teaching.fichas`):**
-  - Las fichas temáticas declaran su ámbito cronológico (`periodo`) y tema. Se verifica la compatibilidad mediante límites de palabra (`\b`), evitando que términos como «siglo XV» coincidan erróneamente con «siglo XVI».
+- **Fichas por periodo y tema declarados (`teaching.fichas`) y guardas de siglo XV:**
+  - Las fichas temáticas declaran su ámbito cronológico (`periodo`) y tema. `listar_fichas_aplicables` combina `periodos_incompatibles` explícitos con exclusiones automáticas derivadas de `periodo` (`_periodos_incompatibles_por_periodo`) y limpia numerales romanos de monarcas/papas/divisiones (`_limpiar_numerales_no_siglo`) antes de evaluar patrones, evitando que «Luis XV» o «siglo XVI» activen erróneamente `polifonia_xv`.
+  - Tanto `is15thCenturyPolyphony` (`audiciones.js`) como `_is_15th_century_topic` (`render.py`) exigen `siglo`/`s.` antes de `xv`, retiran disparadores ambiguos (`cantus firmus`, `paráfrasis`, `parodia`) y bloquean contextos posteriores (`Barroco`, `Rococó`, `Luis XIV/XV/XVI`, `Lully`, `Couperin`, `siglo XVI`–`XXI`, etc.) salvo mención explícita a compositores del siglo XV.
   - La pantalla «He entendido esto» presenta al profesor las fichas temáticas aplicables con casillas interactivas para desmarcarlas antes de generar.
 - **Descomposición atómica de requisitos y cita literal obligatoria:**
   - `extract_requirements` genera un requisito atómico por cada contenido, forma, autor o grupo, contexto y técnica que nombre el profesor, prohibiendo copiar el tema o criterios enteros como descripción. `fulfillment` garantiza un estado cerrado y trazable en todos los requisitos.
@@ -1114,3 +1163,68 @@ Para permitir el uso continuo de Arkhé desde dispositivos externos (como tablet
 - **Lanzador LaunchAgent (`deploy/com.sdcarr.arkhe.plist`)**: Define un agente de usuario en macOS gestionado por `launchd`. Se activa al inicio de sesión (`RunAtLoad: true`) y se mantiene supervisado con reinicio automático (`KeepAlive: true`).
 - **Enlace de red (`--host 0.0.0.0 --port 8765 --no-browser`)**: El servidor ASGI/uvicorn se enlaza a todas las interfaces disponibles en la máquina. Esto permite que tanto el navegador local (`127.0.0.1`) como los dispositivos autorizados en la malla privada Tailscale (`100.64.0.0/10` o dominios `.ts.net`) se conecten sin reconfigurar direcciones dinámicas.
 - **Validación de host y orígenes**: El middleware `LocalOnly` valida las cabeceras `Host` y `Origin` aceptando direcciones loopback, privadas y el rango CGNAT de Tailscale, conservando la protección contra orígenes no autorizados y el aislamiento por token de sesión.
+
+### Integración de Gemini
+
+El preset `gemini` reutiliza el transporte compatible con OpenAI en
+`https://generativelanguage.googleapis.com/v1beta/openai`, con `json_object` por defecto
+y sin streaming (`streaming: False`, enviando `stream: false` para evitar cierres prematuros de la capa SSE compatible al emitir JSON, conservando progreso por etapas, cancelación cooperativa, reparación y validación exacta de citas). Sugiere `gemini-3.8-flash`, `gemini-3.6-flash` y `gemini-3.5-flash`, y permite introducir otro
+modelo compatible. Si el usuario selecciona explícitamente `json_schema` en Ajustes,
+`_adaptar_esquema_gemini` copia y sanea solo el esquema enviado en `response_format`
+(retira `additionalProperties` y cotas `minLength`/`maxLength`/`minItems`/`maxItems`,
+traduce `const` de cadena a `enum` tipado y el resto de `const` a su tipo básico sin `enum`,
+asegura `type: 'string'` en enumeraciones de texto, retira enumeraciones no cadena como
+las de enteros en `selector_schema`, omite o simplifica objetos vacíos como `parametros`,
+y colapsa uniones multifuente de evidencias `anyOf` con más de 1 fuente o más de 16 citas
+en un objeto plano con `source_id` enumerado), enviando `json_schema` sin `strict: True`
+y sin alterar `pedagogy.RESPONSE_SCHEMA` ni el
+contrato compacto del mensaje de sistema (`RESOURCE_ITEM_SCHEMA` declara también `'type': 'string'` en `tipo`). Para modelos Gemini 2.5 y 3+, envía
+`reasoning_effort` (`low` con `think=False` o `high` con `think=True`, evitando
+`'none'` y `'minimal'` por incompatibilidad con `gemini-3.8-flash`) y en Gemini 3+ omite `temperature: 0.0` para
+evitar bucles repetitivos. Las etapas auxiliares (`planning.py`) reservan margen de
+salida ampliado para Gemini (`3072` en extracción de requisitos, `2048` en
+planificación de consultas y `max(2048, 24 * N + 1024)` en relevancia, además de
+auditar `fallback_batches`) y evitan reintentos ante errores no recuperables de proveedor exponiendo `error_detail` al diálogo «He entendido esto». Al guardar proveedor remoto desde Ajustes (`save_models`),
+`max_output_tokens` sube al menos a `4096` en `generation.yaml` y `8192` en
+`pedagogy.yaml` (y se acota a `<= 1536` al volver a Ollama local para respetar `num_ctx`),
+mientras `ajustes.js` conserva el formato seleccionado explícitamente.
+La clave oficial de Google AI Studio (compatible con créditos de Google AI Pro, nunca
+OAuth de consumo) se resuelve como `gemini_api_key` en el Llavero o mediante
+`DOCENTE_AI_GEMINI_API_KEY`; no se guarda en YAML. La residencia declarada es
+`desconocida`, sin atribuir una garantía UE al endpoint global. El consentimiento
+queda ligado al proveedor, endpoint, modelo y formato, igual que en los demás
+proveedores. No cambia la recuperación local, la exclusión del diario, la
+validación exacta de citas ni la aprobación del profesor. El piloto servidor
+continúa restringido a Mistral UE. No se añaden SDK ni orquestación multiagente.
+
+### Diagnóstico de rechazos de Gemini
+
+Ante un HTTP 400 o 404 (tanto si el cuerpo viene como objeto JSON o como array JSON `[{"error": ...}]`), el adaptador clasifica el rechazo mediante `_clasificar_http_error` distinguiendo clave inválida, condiciones de acceso
+del proyecto, parámetro de razonamiento (`reasoning_effort`/`thinking`), esquema de
+salida rechazado y modelo no admitido o no encontrado cuando Google identifica esos
+motivos, dejando constancia en logs solo de metadatos seguros (`status` y `reasons`). Muestra instrucciones en castellano, sin incluir el
+mensaje original del proveedor, que podría contener datos privados. Los rechazos 400 y 404 no se reintentan
+automáticamente, excepto una única degradación controlada de `response_format=json_schema` a `json_object` (tanto en `_request` como en `generate_stream`) cuando Gemini devuelve HTTP 400 por rechazo de esquema; el resto de rechazos 400/404 y un segundo 400 tras degradar propagan el error de inmediato. La validación local de citas sigue siendo obligatoria aunque se utilice
+`json_object`. Un 400 sin motivo reconocible se presenta como parámetros rechazados, sin
+atribuirle una causa no confirmada. El mismo diagnóstico se aplica con y sin streaming.
+Asimismo, `generate_stream` y `_validate` toleran cierres sin `finish_reason` (o con `delta: null` final) cuando el objeto JSON está sintácticamente completo —preservando siempre la validación estricta del contrato y de las citas—, clasifican eventos `error` embebidos en el flujo SSE sin registrar ni exponer mensajes privados, y distinguen cortes prematuros vacíos (reintento único de transporte) de respuestas truncadas (`GenerationLengthError` si hubo `[DONE]`, o `NetworkError` sin reintento con aviso de texto parcial si la conexión se cerró antes de completar el JSON).
+
+### Borradores de exámenes
+
+En Asistente puede elegirse consulta documental o examen de desarrollo, respuesta
+corta o tipo test, con entre 1 y 10 preguntas. El encargo solicita una sección para
+el alumnado y un solucionario docente; en test solicita cuatro opciones y una
+correcta. Reutiliza generación, recuperación y validación de citas existentes.
+La modalidad y cantidad se validan antes de generar; el cumplimiento pedagógico
+del borrador requiere revisión docente. Ambas secciones aparecen en el mismo
+resultado: deben separarse antes de distribuirlo. No hay corrección automática
+ni garantía automática de número de preguntas o de unicidad de la respuesta.
+
+Las próximas sesiones de propuestas conservan la fecha local del calendario al
+construir el valor del selector; no convierten la medianoche a UTC. El avance
+entre días utiliza fechas de calendario para respetar cambios de horario.
+
+Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
+proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
+texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
+se repite la petición ni se guarda un resultado parcial como válido.

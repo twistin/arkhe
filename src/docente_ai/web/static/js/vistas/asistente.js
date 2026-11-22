@@ -14,7 +14,18 @@ export function assistant() {
     `data-form="ask"><div class="field"><label class="label" for="ask-subject">¿En `,
     `qué materia estás trabajando?</label><select id="ask-subject" name="subject" required>`,
     `${subjectOptions(subject,true)}`,
-    `</select></div><label class="label" for="question">Tu pregunta</label><textarea `,
+    `</select></div><div class="field"><label class="label" for="exam-type">Qué quieres preparar</label>`,
+    `<select id="exam-type" name="exam_type">${
+      [['', 'Consulta documental'], ['desarrollo', 'Examen de desarrollo'],
+       ['corta', 'Examen de respuesta corta'], ['test', 'Examen tipo test']]
+      .map(([v,t]) => option(v,t,draft('ask-form','exam_type',''))).join('')
+    }</select></div>`,
+    `<div class="field"><label class="label" for="exam-count">Número de preguntas del examen</label>`,
+    `<input id="exam-count" name="exam_count" type="number" `,
+    `min="1" max="10" value="${e(draft('ask-form','exam_count','5'))}"></div>`,
+    `<p class="muted-small">Los exámenes incluyen un solucionario para el profesor. `,
+    `Revisa y separa las soluciones antes de entregarlos.</p>`,
+    `<label class="label" for="question">Tu pregunta o tema del examen</label><textarea `,
     `id="question" name="question" class="question-box" maxlength="4000" required `,
     `placeholder="¿Qué te gustaría comprender o preparar?">${e(draft('ask-form','question'))}`,
     `</textarea><div class="field"><label class="label" for="ask-category">`,
@@ -32,7 +43,7 @@ export function assistant() {
     `class="form-footer"><p>Respuestas con referencias.<br>Siempre bajo tu `,
     `revisión.</p><button class="button primary" type="submit" `,
     `${!store.state.config.subjects.length?'disabled':''}>${icon('spark')}`,
-    `Consultar fuentes</button></div></form><div id="answer-result">`,
+    `Generar</button></div></form><div id="answer-result">`,
     [
       `${
         store.currentRun && !store.currentRun.request.pedagogy ? resultHTML(store.currentRun) : ''

@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 from typing import Any
+import unicodedata
 import yaml
 
 FICHAS_DEFAULT_DIR = Path('data/fichas')
@@ -10,6 +11,49 @@ FICHAS_CONFIG_DIR = Path('config/fichas')
 
 # Búsqueda desacoplada: cada ficha declara en su YAML sus propios patrones
 # y periodos incompatibles para evitar cruces indebidos de materias.
+
+_NUMERAL_NO_SIGLO_RX = re.compile(
+    r'\b(?:luis|louis|carlos|felipe|enrique|alfonso|fernando|juan|pedro|gregorio|'
+    r'inocencio|benedicto|p[ií]o|le[oó]n|clemente|urbano|cap[ií]tulo|libro|acto|'
+    r'escena|tomo|parte)\s+[ivxlcdm]+\b',
+    re.IGNORECASE,
+)
+
+
+def _limpiar_numerales_no_siglo(texto: str) -> str:
+    """Retira numerales romanos de monarcas, papas o divisiones para no confundirlos con siglos."""
+    return _NUMERAL_NO_SIGLO_RX.sub(' ', texto or '')
+
+
+def _periodos_incompatibles_por_periodo(periodo_ficha: str) -> tuple[str, ...]:
+    """Deriva periodos incompatibles automáticos a partir del periodo declarado en la ficha."""
+    if not periodo_ficha:
+        return ()
+    p_norm = ''.join(
+        ch for ch in unicodedata.normalize('NFD', str(periodo_ficha).lower())
+        if unicodedata.category(ch) != 'Mn'
+    )
+    if re.search(r'\b(?:siglo\s+xv|s\.\s*xv|siglo\s+15|quattrocento)\b', p_norm):
+        return (
+            'siglo xvi', 's. xvi', 'siglo 16', '16th century',
+            'siglo xvii', 's. xvii', 'siglo 17', '17th century',
+            'siglo xviii', 's. xviii', 'siglo 18', '18th century',
+            'siglo xix', 's. xix', 'siglo 19',
+            'siglo xx', 's. xx', 'siglo 20', 'siglo xxi',
+            'barroco', 'barroca', 'barrocos', 'rococó', 'rococo',
+            'clasicismo', 'clásico', 'clasico', 'romanticismo', 'romántico', 'romantico',
+            'impresionismo', 'contemporáneo', 'contemporaneo',
+            'luis xiv', 'luis xv', 'luis xvi', 'louis xiv', 'louis xv', 'louis xvi',
+            'antigüedad', 'antiguedad', 'grecia', 'egipto',
+        )
+    if re.search(r'\b(?:antiguedad|antigua|grecia|egipto)\b', p_norm):
+        return (
+            'siglo xv', 's. xv', 'siglo xvi', 's. xvi', 'siglo xvii', 's. xvii',
+            'siglo xviii', 's. xviii', 'siglo xix', 's. xix', 'siglo xx', 'siglo xxi',
+            'renacimiento', 'renacentista', 'barroco', 'barroca', 'rococó', 'rococo',
+            'clasicismo', 'romanticismo', 'luis xiv', 'luis xv', 'polifonía', 'polifonia',
+        )
+    return ()
 
 
 def _resolve_fichas_dirs(directory: Path | str | None = None) -> list[Path]:
@@ -121,8 +165,10 @@ def listar_fichas_aplicables(
         if not fid or fid in vistas or fid == 'cronologia_autores':
             continue
 
-        # 1. Comprobar periodos incompatibles declarados en la propia ficha
-        incompatibles = f.get('periodos_incompatibles') or []
+        # 1. Comprobar periodos incompatibles declarados y derivados del periodo de la ficha
+        incompatibles = list(f.get('periodos_incompatibles') or []) + list(
+            _periodos_incompatibles_por_periodo(str(f.get('periodo') or ''))
+        )
         es_incompatible = False
         for inc in incompatibles:
             if re.search(rf'\b{re.escape(str(inc))}\b', texto_eval, re.IGNORECASE):
@@ -131,7 +177,8 @@ def listar_fichas_aplicables(
         if es_incompatible:
             continue
 
-        # 2. Comprobar patrones declarados en la ficha
+        # 2. Comprobar patrones declarados en la ficha (ignorando numerales de monarcas/capítulos)
+        texto_sin_numerales = _limpiar_numerales_no_siglo(texto_eval)
         patrones = f.get('patrones') or []
         coincide = False
         for pat in patrones:
@@ -139,7 +186,8 @@ def listar_fichas_aplicables(
             if not pat_str:
                 continue
             regex_str = pat_str if pat_str.startswith(r'\b') else rf'\b{re.escape(pat_str)}\b'
-            if re.search(regex_str, texto_eval, re.IGNORECASE):
+            texto_objetivo = texto_eval if _NUMERAL_NO_SIGLO_RX.search(pat_str) else texto_sin_numerales
+            if re.search(regex_str, texto_objetivo, re.IGNORECASE):
                 coincide = True
                 break
 

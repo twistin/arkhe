@@ -559,17 +559,28 @@ ANCIENT_EGYPT_LISTENINGS = [
 
 
 
+POLYPHONY_XV_COMPOSERS_RX = re.compile(
+    r'\b(?:ockeghem|du\s*fay|dufay|binchois|busnois)\b',
+    re.IGNORECASE,
+)
+
+POLYPHONY_XV_INCOMPATIBLE_RX = re.compile(
+    r'\b(?:(?:siglo|s\.)\s*(?:xvi|xvii|xviii|xix|xx|xxi|16|17|18|19|20|21)|'
+    r'(?:16|17|18|19|20)th\s+century|barroc[oa]s?|rococ[oó]|clasicismo|romanticismo|'
+    r'impresionismo|contempor[aá]ne[oa]s?|luis\s+x[iv]+|louis\s+x[iv]+|lully|rameau|'
+    r'couperin|monteverdi|bach|vivaldi|h[aä]ndel|mozart|haydn|beethoven|palestrina|'
+    r'victoria|lassus)\b',
+    re.IGNORECASE,
+)
+
 POLYPHONY_REGEXES = (
-    re.compile(r'\b(?:siglo\s+)?xv\b', re.IGNORECASE),
+    re.compile(r'\b(?:(?:siglo|s\.)\s*xv|siglo\s+15|15th\s+century|quattrocento)\b', re.IGNORECASE),
     re.compile(r'\bockeghem\b', re.IGNORECASE),
     re.compile(r'\bdu\s*fay\b', re.IGNORECASE),
     re.compile(r'\bdufay\b', re.IGNORECASE),
     re.compile(r'\bbinchois\b', re.IGNORECASE),
     re.compile(r'\bbusnois\b', re.IGNORECASE),
-    re.compile(r'\bcantus\s+firmus\b', re.IGNORECASE),
     re.compile(r'\bformes\s+fixes\b', re.IGNORECASE),
-    re.compile(r'\bparáfrasis\b|\bparafrasis\b', re.IGNORECASE),
-    re.compile(r'\bparodia\b', re.IGNORECASE),
     re.compile(r'\bmisa\s+cíclica\b|\bmisa\s+ciclica\b', re.IGNORECASE),
 )
 
@@ -591,6 +602,8 @@ def _is_15th_century_topic(run: dict[str, Any]) -> bool:
         str(req.get('question', '')) + ' ' +
         str(ped.get('teacher_criteria', ''))
     )
+    if POLYPHONY_XV_INCOMPATIBLE_RX.search(text) and not POLYPHONY_XV_COMPOSERS_RX.search(text):
+        return False
     return any(rx.search(text) for rx in POLYPHONY_REGEXES)
 
 
@@ -747,7 +760,10 @@ def render_student(run: dict[str, Any]) -> str:
             lines.append('')
 
     # --- COMPONENTES DIDÁCTICOS CALCULADOS DETERMINISTAS ---
-    didactic_comps = result.get('resolved_didactic_components') or []
+    didactic_comps = [
+        dc for dc in (result.get('resolved_didactic_components') or [])
+        if isinstance(dc, dict) and dc.get('estado') != 'descartado'
+    ]
     if didactic_comps:
         lines += ['', '## Componentes didácticos y análisis teórico', '',
                   '*Modelos visuales y acústicos calculados deterministamente a partir de la teoría musical clásica.*', '']
@@ -1095,7 +1111,10 @@ def _build_presentation_slides(run: dict[str, Any]) -> list[dict[str, Any]]:
             'items': visual.get('items', []),
         })
 
-    didactic_comps = result.get('resolved_didactic_components') or []
+    didactic_comps = [
+        dc for dc in (result.get('resolved_didactic_components') or [])
+        if isinstance(dc, dict) and dc.get('estado') != 'descartado'
+    ]
     for dc in didactic_comps:
         tipo_dc = dc.get('tipo', '')
         tit_dc = dc.get('titulo') or tipo_dc.replace('_', ' ').title()
@@ -1876,7 +1895,10 @@ def render_pedagogy(run: dict) -> str:
                     ]
             lines.append('')
 
-        didactic_comps = result.get('resolved_didactic_components') or []
+        didactic_comps = [
+            dc for dc in (result.get('resolved_didactic_components') or [])
+            if isinstance(dc, dict) and dc.get('estado') != 'descartado'
+        ]
         if didactic_comps:
             lines += ['', '### Componentes didácticos deterministas incorporados', '']
             for dc in didactic_comps:

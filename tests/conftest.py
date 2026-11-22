@@ -36,6 +36,7 @@ def simulated_keychain(monkeypatch):
     from docente_ai import secrets
     monkeypatch.delenv('DOCENTE_AI_DEEPSEEK_API_KEY', raising=False)
     monkeypatch.delenv('DOCENTE_AI_MISTRAL_API_KEY', raising=False)
+    monkeypatch.delenv('DOCENTE_AI_GEMINI_API_KEY', raising=False)
     monkeypatch.delenv('DOCENTE_AI_CUSTOM_API_KEY', raising=False)
     values = {}
     original_run = subprocess.run
