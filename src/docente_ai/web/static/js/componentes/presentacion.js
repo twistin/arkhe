@@ -2,6 +2,7 @@ import { api, request, token } from '../api.js';
 import { store } from '../state.js';
 import { $, dialog, e, icon, toast } from '../ui.js';
 import { cleanStudentText } from './material-alumnado.js';
+import { itemsParaLista } from './visuales.js';
 
 let currentRun = null;
 let currentSlides = [];
@@ -90,7 +91,7 @@ export function buildSlides(run) {
       kicker: 'Esquema conceptual',
       titulo: visual.title || 'Estructura',
       caption: visual.caption || '',
-      items: visual.items || []
+      items: itemsParaLista(visual, { alumnado: true })
     });
   });
 

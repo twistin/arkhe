@@ -14,6 +14,7 @@ import { renderEgyptInfographic } from '../infografias/egipto.js';
 import { renderStudentInfographic } from '../infografias/musica.js';
 import { renderMusicRequestsBlock } from './partituras.js';
 import { renderDidacticComponent } from './didacticos/index.js';
+import { cuerpoVisualHTML, esVisualEstructurado } from './visuales.js';
 import {
   sectionTitle, examplesForClaim, unlinkedExamples, scoreExampleCard, keyPointsHTML,
   buildNotes, noteRefs, notesListHTML, isShowableScore, hasStructuredSections
@@ -872,6 +873,17 @@ export function evidenceHTML(run, citations) {
 }
 
 export function visualHTML(run, visual) {
+  if (esVisualEstructurado(visual)) {
+    const cuerpo = cuerpoVisualHTML(visual);
+    if (!cuerpo) return '';
+    const etiqueta = visual.type === 'timeline' ? 'CRONOLOGÍA' : 'CUADRO COMPARATIVO';
+    return [
+      `<section class="source-visual source-visual-${e(visual.type)}" aria-label="${e(visual.title)}">`,
+      `<span class="eyebrow">${e(etiqueta)}</span><h3>${e(visual.title)}</h3>${cuerpo}`,
+      visual.caption ? `<p class="visual-caption">${e(visual.caption)}</p>` : '',
+      `</section>`
+    ].join('');
+  }
   const type = ['sequence', 'relationship', 'table'].includes(visual.type) ? visual.type : 'relationship';
   const items = (visual.items || []).map(item => [
     `<div class="visual-node"><strong>${e(item.label)}</strong><span>${e(item.detail)}</span></div>`

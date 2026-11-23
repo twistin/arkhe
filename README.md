@@ -289,6 +289,18 @@ ese catálogo. La guía del profesor muestra cada ejemplo dentro de su sección,
 de las entradas de las voces y la textura, y permite cambiar los compases. El material del alumnado
 muestra el mismo fragmento con la indicación «Observa».
 
+### Cronologías y cuadros comparativos
+
+Las propuestas pueden incluir dos elementos visuales de estudio, para cualquier época:
+
+- **Cronología:** reinados, periodos o instituciones como bandas de fondo; la vida de cada compositor como barra; obras
+  y acontecimientos como puntos sobre el eje, con una lista de detalles debajo.
+- **Cuadro comparativo:** de dos a cuatro escuelas, géneros o autores en columnas y un aspecto por fila.
+
+Una fecha solo cuenta como documentada si una cita de la propuesta recoge el año junto al nombre. En la guía docente
+las demás aparecen atenuadas, con el aviso «fecha sin fuente en la biblioteca»; el material del alumnado, las
+diapositivas y su Markdown solo muestran las documentadas.
+
 ### Importar una transcripción MusicXML
 
 «Importar MusicXML» admite archivos `.musicxml`, `.xml` y `.mxl` (MusicXML comprimido, una de las

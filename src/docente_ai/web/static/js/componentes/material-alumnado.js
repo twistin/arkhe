@@ -13,6 +13,7 @@ import {
   renderListeningCardItem,
 } from './audiciones.js';
 import { initScorePreviews } from './partituras.js';
+import { cuerpoVisualHTML, esVisualEstructurado } from './visuales.js';
 import { renderDidacticComponent, initDidacticInteractions } from './didacticos/index.js';
 import {
   sectionTitle, examplesForClaim, unlinkedExamples, scoreExampleCard, keyPointsHTML
@@ -117,6 +118,17 @@ export function renderStudentScoreBox(score, runId) {
 }
 
 export function studentVisualHTML(visual) {
+  if (esVisualEstructurado(visual)) {
+    // Solo fechas documentadas: si no queda ninguna, el elemento no aparece en el material.
+    const cuerpo = cuerpoVisualHTML(visual, { alumnado: true });
+    if (!cuerpo) return '';
+    return [
+      `<div class="student-visual source-visual source-visual-${e(visual.type)}"><h3>${e(visual.title)}</h3>`,
+      cuerpo,
+      visual.caption ? `<p class="visual-caption">${e(cleanStudentText(visual.caption, false))}</p>` : '',
+      `</div>`
+    ].join('');
+  }
   const type = ['sequence', 'relationship', 'table'].includes(visual?.type) ? visual.type : 'relationship';
   const items = (visual?.items || []).map(item =>
     `<div class="visual-node"><strong>${e(item.label)}</strong>` +

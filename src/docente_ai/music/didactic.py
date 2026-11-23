@@ -1094,20 +1094,32 @@ def _normalizar_texto_hito(texto: str) -> str:
     return unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode('ascii').lower()
 
 
-def _fuente_que_documenta_hito(nombre: str, ano: int | None, evidence: list[dict[str, Any]] | None) -> str | None:
-    """Devuelve la fuente corta de un pasaje citado que contiene el año y el nombre del hito, o None."""
-    if not evidence or ano is None:
+def fuente_que_documenta_hito(nombre: str, ano: int | None, evidence: list[dict[str, Any]] | None) -> str | None:
+    """Devuelve la fuente corta de un pasaje citado que contiene el año y el nombre del hito, o None.
+    Cuenta como nombre cualquier palabra de cuatro o más letras o un ordinal romano en mayúsculas
+    (Luis XIV coincide con «Louis XIV»)."""
+    if not evidence or ano is None or isinstance(ano, bool):
         return None
-    tokens = [t for t in re.findall(r'[a-z]+', _normalizar_texto_hito(nombre)) if len(t) >= 4]
-    if not tokens:
+    try:
+        ano = int(ano)
+    except (TypeError, ValueError):
         return None
-    patron_ano = re.compile(rf'(?<!\d){abs(int(ano))}(?!\d)')
+    palabras = [t for t in re.findall(r'[a-z]+', _normalizar_texto_hito(nombre)) if len(t) >= 4]
+    romanos = [r.lower() for r in re.findall(r'\b[IVXLCDM]{2,}\b', nombre or '')]
+    if not palabras and not romanos:
+        return None
+    patron_ano = re.compile(rf'(?<!\d){abs(ano)}(?!\d)')
+
+    def nombra(texto_normalizado: str) -> bool:
+        return (any(t in texto_normalizado for t in palabras)
+                or any(re.search(rf'\b{r}\b', texto_normalizado) for r in romanos))
+
     for ev in evidence:
         if not isinstance(ev, dict):
             continue
         texto = ' '.join([str(ev.get('text') or ''), str(ev.get('quote') or '')]
                          + [str(p) for p in (ev.get('passages') or [])])
-        if patron_ano.search(texto) and any(t in _normalizar_texto_hito(texto) for t in tokens):
+        if patron_ano.search(texto) and nombra(_normalizar_texto_hito(texto)):
             meta = ev.get('metadata') or {}
             autor_doc = (meta.get('authors') or [''])[0] or ev.get('source_author') or ''
             titulo_doc = meta.get('title') or ev.get('source_title') or ''
@@ -1197,7 +1209,7 @@ def construir_hitos_linea_temporal(
                 # Una fecha propuesta por el modelo solo cuenta como documentada si un pasaje
                 # citado de la propuesta contiene el año junto al nombre. Nunca se da por
                 # verificada: eso solo lo hace el profesor sobre una ficha de cronología.
-                respaldo = _fuente_que_documenta_hito(autor_hm, ano_num, evidence)
+                respaldo = fuente_que_documenta_hito(autor_hm, ano_num, evidence)
                 hitos.append({
                     'key': f"mod_{_normalizar(autor_hm)[:12]}",
                     'autor': autor_hm,

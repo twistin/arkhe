@@ -16,7 +16,7 @@ from docente_ai.teaching.curriculum import show_curriculum
 
 ValidationError = ResponseValidationError
 
-PROMPT_VERSION = 'pedagogy:11'
+PROMPT_VERSION = 'pedagogy:12'
 SYSTEM = '''Eres profesor de Historia de la Música de conservatorio y musicólogo. Preparas una sesión con los pasajes enviados (role="programming" es programación didáctica; el resto, contenido técnico). Responde en el idioma del grupo y solo en JSON. Nunca inventes datos ni cites fuentes ausentes; las lagunas van en coverage y observations, nunca en el texto de las secciones.
 PRIORIDAD: contenido musical trascendente. La guía debe permitir dar la clase sin abrir otro libro: definiciones precisas, rasgos técnicos (textura, imitación, cadencias, tratamiento del texto, forma), obras concretas con su autor, contexto histórico con causas y consecuencias. Sin metacomentarios sobre fuentes, requisitos o la propia propuesta.
 Estructura JSON:
@@ -25,8 +25,8 @@ Estructura JSON:
 - music_requests: de 2 a 5 ejemplos musicales, cada uno ligado a una sección por example_ids. Si hay repertorio_disponible, elige SOLO obras de esa lista: catalog_id = su id, composer y work copiados tal cual, section = uno de sus movimientos (si los tiene). description = qué observar en los primeros compases (1-2 frases sobre textura, entradas de las voces o relación texto-música, sin afirmar datos que no se vean en la partitura). Sin repertorio_disponible, pide obras citadas en los pasajes y deja catalog_id vacío.
 - plan: objectives (2-5), difficulty, activities (2-5: title, teacher_notes, student_task en 2ª persona, grouping, deliverable, solution, minutes que suman duration_minutes, claim_ids), resources (1-5), assessment y observations. Las actividades trabajan sobre los ejemplos musicales y los esquemas, no solo sobre texto.
 - coverage: requisitos ("R1"-"RN") con status ("cubierto", "sin_fuentes" o "parcial"), claim_ids y note. Con recursos_disponibles resueltos, remite a ellos en las secciones y márcalos "cubierto".
-- visualizations: 0 a 2 esquemas (type, title, items [{"label","detail"}], caption, evidence) solo si ordenan información (cronología, comparación de géneros o escuelas).
-- didactic_components: 0 a 3 ("tetracordos", "gran_sistema_perfecto", "monocordio", "escalera_intervalos", "linea_temporal") con tipo y parametros ([] salvo Antigüedad/Edad Media o linea_temporal con inicio/fin e hitos).
+- visualizations: 1 a 3 elementos visuales (type, title, items, caption, evidence). "timeline": cronología; items con label, detail, start (año; negativo a. C.), end opcional y lane (contexto, persona, obra o acontecimiento); solo años de los pasajes. "comparison": columns (2-4) y en cada item label, values (uno por columna) y detail. También "sequence", "relationship" y "table". Con fechas en los pasajes incluye una timeline; si comparas escuelas, géneros o autores, un comparison.
+- didactic_components: 0 a 3 ("tetracordos", "gran_sistema_perfecto", "monocordio", "escalera_intervalos", "linea_temporal") con tipo y parametros ([] salvo teoría de Antigüedad/Edad Media; otras cronologías van en visualizations "timeline").
 Nunca escribas notación musical. Devuelve solo JSON.'''
 
 
@@ -77,6 +77,16 @@ COVERAGE_ITEM_SCHEMA = {
 RESPONSE_SCHEMA = deepcopy(grounded.RESPONSE_SCHEMA)
 # Claims en schema generativo: text, kind, student_summary, evidence
 RESPONSE_SCHEMA['properties']['claims']['items']['properties']['student_summary'] = TEXT
+# Elementos visuales de estudio: cronología y cuadro comparativo además de los esquemas básicos.
+_VISUAL = RESPONSE_SCHEMA['properties']['visualizations']['items']
+_VISUAL['properties']['type']['enum'] = ['sequence', 'relationship', 'table', 'timeline', 'comparison']
+_VISUAL['properties']['columns'] = {'type': 'array', 'items': TEXT}
+_VISUAL['properties']['items']['maxItems'] = 16
+_VISUAL_ITEM = _VISUAL['properties']['items']['items']['properties']
+_VISUAL_ITEM['start'] = {'type': 'integer'}
+_VISUAL_ITEM['end'] = {'type': 'integer'}
+_VISUAL_ITEM['lane'] = {'type': 'string', 'enum': ['contexto', 'persona', 'obra', 'acontecimiento']}
+_VISUAL_ITEM['values'] = {'type': 'array', 'items': TEXT}
 RESPONSE_SCHEMA['properties']['claims']['items']['properties']['title'] = TEXT
 RESPONSE_SCHEMA['properties']['claims']['items']['properties']['key_points'] = STRINGS
 RESPONSE_SCHEMA['properties']['claims']['items']['properties']['example_ids'] = STRINGS

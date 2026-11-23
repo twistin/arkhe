@@ -1,0 +1,59 @@
+/* Elementos visuales de estudio: cronología de época y cuadro comparativo. */
+
+.cronologia { display: grid; gap: var(--espacio-3); margin-block: var(--espacio-4); }
+.cronologia-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Bandas de contexto (reinados, periodos, instituciones). */
+.tl-banda { stroke: none; }
+.tl-banda-0 { fill: var(--green-light); }
+.tl-banda-1 { fill: var(--sidebar); }
+.tl-banda-etiqueta { font: var(--peso-medio) 12px var(--sans); fill: var(--green-hover); }
+
+/* Vidas de compositores y personas. */
+.tl-barra { fill: var(--green); }
+.tl-barra-etiqueta { font: var(--peso-medio) 11px var(--sans); fill: var(--white); }
+
+/* Eje y marcas de años. */
+.tl-eje { stroke: var(--ink-secondary); stroke-width: 1.5; }
+.tl-marca { stroke: var(--ink-secondary); stroke-width: 1; }
+.tl-marca-texto { font: 10px var(--sans); fill: var(--muted); text-anchor: middle; }
+
+/* Obras y acontecimientos. */
+.tl-guia { stroke: var(--line-dark); stroke-width: 1; stroke-dasharray: 2 3; }
+.tl-punto { fill: var(--gold); stroke: var(--white); stroke-width: 2; }
+.tl-punto-texto { font: 12px var(--sans); fill: var(--ink); }
+.tl-ano { font-weight: var(--peso-fuerte); fill: var(--green-hover); }
+
+/* Fechas sin fuente en la biblioteca: atenuadas y con trazo discontinuo (solo en la guía). */
+.tl-sin-fuente { opacity: .55; }
+rect.tl-sin-fuente, circle.tl-sin-fuente { stroke: var(--muted); stroke-dasharray: 3 2; stroke-width: 1.5; }
+
+.cronologia-lista { margin: 0; padding-left: var(--espacio-6); display: grid; gap: var(--espacio-2); }
+.cronologia-lista li { line-height: var(--interlineado); }
+.cronologia-lista strong { color: var(--green-hover); margin-right: var(--espacio-1); }
+.cronologia-lista span { display: block; color: var(--ink-secondary); font-size: var(--texto-pequeno); }
+.cronologia-lista em { display: block; color: var(--muted); font-size: var(--texto-pequeno); }
+.cronologia-lista .cronologia-sin-fuente { color: var(--gold); }
+.aviso-fechas { margin: 0; padding: var(--espacio-2) var(--espacio-3); border-left: 3px solid var(--gold);
+  background: var(--white); color: var(--ink-secondary); font-size: var(--texto-pequeno); }
+
+/* Cuadro comparativo. */
+.tabla-comparativa-envoltorio { overflow-x: auto; margin-block: var(--espacio-4); }
+.tabla-comparativa { width: 100%; border-collapse: collapse; background: var(--white); font-size: .92rem; }
+.tabla-comparativa th, .tabla-comparativa td { padding: var(--espacio-2) var(--espacio-3); border: var(--borde) solid var(--line);
+  text-align: left; vertical-align: top; line-height: var(--interlineado); }
+.tabla-comparativa thead th { background: var(--green-light); color: var(--green-hover); font-weight: var(--peso-fuerte); }
+.tabla-comparativa tbody th { width: 22%; font-weight: var(--peso-fuerte); color: var(--ink); }
+.tabla-comparativa tbody th span { display: block; margin-top: var(--espacio-1); font-weight: normal;
+  color: var(--muted); font-size: var(--texto-pequeno); }
+
+@media (max-width: 650px) {
+  .tabla-comparativa { min-width: 32rem; }
+  .cronologia-lista { padding-left: var(--espacio-4); }
+}
+
+@media print {
+  .cronologia, .tabla-comparativa-envoltorio { break-inside: avoid; }
+  .tabla-comparativa-envoltorio { overflow: visible; }
+  .tl-banda-0 { fill: #e6f4ef; }
+}

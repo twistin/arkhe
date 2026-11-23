@@ -216,6 +216,13 @@ HTML_SEGURO = frozenset(
         "renderFichaInfographic",
         "presentationModalHTML",
         "renderSlideCard",
+        "lineaTemporalSVG",
+        "listaCronologiaHTML",
+        "cronologiaHTML",
+        "cuadroComparativoHTML",
+        "cuerpoVisualHTML",
+        "avisoHito",
+        "avisoFechasPendientes",
     }
 )
 
@@ -238,6 +245,13 @@ INTERNOS_SEGUROS = {
     "renderMonocordio": {"svgContent"},
     "renderEscaleraIntervalos": {"svgContent"},
     "renderLineaTemporal": {"svgContent"},
+    # Elementos visuales de estudio: variables locales compuestas solo con e() y constructores seguros.
+    "lineaTemporalSVG": {"svg"},
+    "listaCronologiaHTML": {"filas"},
+    "cronologiaHTML": {"svg"},
+    "cuadroComparativoHTML": {"cabecera", "filas", "celdas", "nota"},
+    "visualHTML": {"cuerpo"},
+    "studentVisualHTML": {"cuerpo"},
 }
 
 

@@ -89,10 +89,96 @@ def claim_synthesis_label(claim: dict, by_id: dict) -> str:
     return 'Contenido sin respaldo bibliográfico'
 
 
+def formato_anos(inicio, fin=None) -> str:
+    def uno(ano):
+        if not isinstance(ano, int) or isinstance(ano, bool):
+            return ''
+        return f'{-ano} a. C.' if ano < 0 else str(ano)
+    texto = uno(inicio)
+    if isinstance(fin, int) and not isinstance(fin, bool) and fin != inicio:
+        texto += f'–{uno(fin)}'
+    return texto
+
+
+def marcar_fechas_documentadas(run_dict: dict) -> dict:
+    """Marca cada hito de las cronologías según su año aparezca, junto a su nombre, en un pasaje citado.
+    Se calcula al servir y al exportar, así que también corrige propuestas antiguas."""
+    from docente_ai.music.didactic import fuente_que_documenta_hito
+    result = run_dict.get('result') or {}
+    visuales = [v for v in (result.get('visualizations') or []) if isinstance(v, dict) and v.get('type') == 'timeline']
+    if not visuales:
+        return run_dict
+    metadatos = {ev.get('source_id'): (ev.get('metadata') or {})
+                 for ev in (run_dict.get('evidence') or []) if isinstance(ev, dict)}
+    citas = []
+    for owner in [*(result.get('claims') or []), *(result.get('visualizations') or [])]:
+        if not isinstance(owner, dict):
+            continue
+        for cita in owner.get('evidence') or []:
+            if isinstance(cita, dict) and cita.get('quote'):
+                citas.append({'text': str(cita['quote']), 'metadata': metadatos.get(cita.get('source_id'), {})})
+    for visual in visuales:
+        for item in visual.get('items') or []:
+            if not isinstance(item, dict):
+                continue
+            fuente = fuente_que_documenta_hito(str(item.get('label', '')), item.get('start'), citas)
+            item['fecha_documentada'] = fuente is not None
+            item['fuente_fecha'] = fuente or ''
+    return run_dict
+
+
+def items_visual_para_lista(visual: dict, para_alumnado: bool = False) -> list[dict]:
+    """Convierte cronologías y cuadros en pares etiqueta-detalle para diapositivas y listas."""
+    tipo = visual.get('type')
+    items = [it for it in (visual.get('items') or []) if isinstance(it, dict)]
+    if tipo == 'timeline':
+        items = sorted(items, key=lambda it: it.get('start') if isinstance(it.get('start'), int) else 0)
+        if para_alumnado:
+            items = [it for it in items if it.get('fecha_documentada')]
+        return [{'label': f"{formato_anos(it.get('start'), it.get('end'))} · {it.get('label', '')}",
+                 'detail': it.get('detail', '')} for it in items]
+    if tipo == 'comparison':
+        columnas = visual.get('columns') or []
+        return [{'label': it.get('label', ''),
+                 'detail': ' · '.join(f'{c}: {v}' for c, v in zip(columnas, it.get('values') or []))}
+                for it in items]
+    return items
+
+
+def lineas_markdown_visual(visual: dict, para_alumnado: bool = False) -> list[str]:
+    """Representación en Markdown de un elemento visual: tabla cronológica, cuadro comparativo o esquema."""
+    tipo = visual.get('type')
+    items = [it for it in (visual.get('items') or []) if isinstance(it, dict)]
+    if tipo == 'timeline':
+        filas = sorted(items, key=lambda it: it.get('start') if isinstance(it.get('start'), int) else 0)
+        if para_alumnado:
+            filas = [it for it in filas if it.get('fecha_documentada')]
+        lineas = ['| Fecha | Hito | Detalle |', '| --- | --- | --- |']
+        for it in filas:
+            aviso = '' if para_alumnado or it.get('fecha_documentada') else ' *(fecha sin fuente en la biblioteca)*'
+            lineas.append(f"| {formato_anos(it.get('start'), it.get('end'))} | **{plain(it.get('label', ''))}**{aviso} "
+                          f"| {plain(it.get('detail', ''))} |")
+        return lineas
+    if tipo == 'comparison':
+        columnas = visual.get('columns') or []
+        lineas = ['| Aspecto | ' + ' | '.join(plain(c) for c in columnas) + ' |',
+                  '| --- |' + ' --- |' * len(columnas)]
+        for it in items:
+            lineas.append(f"| **{plain(it.get('label', ''))}** | "
+                          + ' | '.join(plain(v) for v in (it.get('values') or [])) + ' |')
+        return lineas
+    if tipo == 'table':
+        return (['| Elemento | Relación o función |', '| --- | --- |']
+                + [f"| {plain(it.get('label', ''))} | {plain(it.get('detail', ''))} |" for it in items])
+    conector = ' → ' if tipo == 'sequence' else ' ⇄ '
+    return [conector.join(f"**{plain(it.get('label', ''))}** ({plain(it.get('detail', ''))})" for it in items)]
+
+
 def enriquecer_run_respaldo_bibliografico(run_dict: dict) -> dict:
     """Calcula en el servidor las etiquetas y estados de respaldo bibliográfico de claims y evidencias.
     El cliente consume directamente estos campos sin recalcularlos.
     """
+    marcar_fechas_documentadas(run_dict)
     evidences = run_dict.get('evidence') or []
     by_id = {ev.get('source_id'): ev for ev in evidences if ev.get('source_id')}
 
@@ -639,6 +725,7 @@ def _is_ntam_topic(run: dict[str, Any]) -> bool:
 
 
 def render_student(run: dict[str, Any]) -> str:
+    marcar_fechas_documentadas(run)
     context = (run.get('request') or {}).get('pedagogy') or {}
     result = run.get('result') or {}
     plan = result.get('plan') or {}
@@ -744,9 +831,12 @@ def render_student(run: dict[str, Any]) -> str:
             lines += [f"### {plain(visual.get('title', 'Esquema técnico'))}", '']
             if visual.get('caption'):
                 lines += [f"*{plain(visual['caption'])}*", '']
-            lines += ['| Elemento / Sección | Estructura y funcionamiento |', '| --- | --- |']
-            for item in visual.get('items', []):
-                lines.append(f"| **{plain(item.get('label', ''))}** | {plain(item.get('detail', ''))} |")
+            if visual.get('type') in ('timeline', 'comparison'):
+                lines += lineas_markdown_visual(visual, para_alumnado=True)
+            else:
+                lines += ['| Elemento / Sección | Estructura y funcionamiento |', '| --- | --- |']
+                for item in visual.get('items', []):
+                    lines.append(f"| **{plain(item.get('label', ''))}** | {plain(item.get('detail', ''))} |")
             lines.append('')
         if not visualizations:
             lines += [
@@ -1019,6 +1109,7 @@ def render_student(run: dict[str, Any]) -> str:
 
 def _build_presentation_slides(run: dict[str, Any]) -> list[dict[str, Any]]:
     """Construye la secuencia estructurada de diapositivas para proyección pedagógica."""
+    marcar_fechas_documentadas(run)
     context = (run.get('request') or {}).get('pedagogy') or {}
     result = run.get('result') or {}
     plan = result.get('plan') or {}
@@ -1108,7 +1199,7 @@ def _build_presentation_slides(run: dict[str, Any]) -> list[dict[str, Any]]:
             'kicker': 'Esquema conceptual',
             'titulo': visual.get('title', 'Estructura'),
             'caption': visual.get('caption', ''),
-            'items': visual.get('items', []),
+            'items': items_visual_para_lista(visual, para_alumnado=True),
         })
 
     didactic_comps = [
@@ -1679,12 +1770,7 @@ def render_general(run: dict) -> str:
 
     for visual in (run.get('result') or {}).get('visualizations', []):
         lines += ['## Esquema documentado', '', f"### {plain(visual.get('title', ''))}", '']
-        if visual.get('type') == 'table':
-            lines += ['| Elemento | Relación o función |', '| --- | --- |']
-            lines += [f"| {plain(item.get('label', ''))} | {plain(item.get('detail', ''))} |" for item in visual.get('items', [])]
-        else:
-            connector = ' → ' if visual.get('type') == 'sequence' else ' ⇄ '
-            lines.append(connector.join(f"**{plain(item.get('label', ''))}** ({plain(item.get('detail', ''))})" for item in visual.get('items', [])))
+        lines += lineas_markdown_visual(visual)
         lines += ['', plain(visual.get('caption', '')), '']
 
     lines += ['## Fuentes documentales y citas contrastadas', '']
@@ -1729,6 +1815,7 @@ def render_general(run: dict) -> str:
 
 
 def render_pedagogy(run: dict) -> str:
+    marcar_fechas_documentadas(run)
     context = run['request']['pedagogy']
     group = context.get('group', {})
     topic_raw = str(run.get('original_topic') or (run.get('request') or {}).get('original_topic') or run['request'].get('question', '')).strip()
@@ -2056,12 +2143,7 @@ def render_pedagogy(run: dict) -> str:
 
     for visual in (run.get('result') or {}).get('visualizations', []):
         lines += ['## Esquema documentado', '', f"### {plain(visual.get('title', ''))}", '']
-        if visual.get('type') == 'table':
-            lines += ['| Elemento | Relación o función |', '| --- | --- |']
-            lines += [f"| {plain(item.get('label', ''))} | {plain(item.get('detail', ''))} |" for item in visual.get('items', [])]
-        else:
-            connector = ' → ' if visual.get('type') == 'sequence' else ' ⇄ '
-            lines.append(connector.join(f"**{plain(item.get('label', ''))}** ({plain(item.get('detail', ''))})" for item in visual.get('items', [])))
+        lines += lineas_markdown_visual(visual)
         lines += ['', plain(visual.get('caption', '')), '']
 
     # --- SECCIÓN PLEGABLE DE REVISIÓN AUTOMÁTICA ---

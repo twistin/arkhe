@@ -22,6 +22,7 @@ import * as presentacion from './componentes/presentacion.js';
 import { initDidacticInteractions } from './componentes/didacticos/index.js';
 import * as dialogo from './componentes/dialogo.js';
 import * as importarMusicxml from './componentes/importar-musicxml.js';
+import * as visuales from './componentes/visuales.js';
 
 const modules = [
   biblioteca,
@@ -41,6 +42,7 @@ const modules = [
   presentacion,
   dialogo,
   importarMusicxml,
+  visuales,
 ];
 const actions = new Map(), forms = new Map();
 function register(target, entries, label) {

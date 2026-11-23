@@ -209,23 +209,80 @@ def validate_response(content: str, evidence: list[dict]) -> dict:
         re.IGNORECASE
     )
     for visual in visuals:
-        if not isinstance(visual, dict) or set(visual) != {'type', 'title', 'items', 'caption', 'evidence'}:
+        if not isinstance(visual, dict):
+            fail('Esquema con campos no permitidos.')
+        if visual.get('columns') is None:
+            visual.pop('columns', None)
+        if set(visual) - {'columns'} != VISUAL_FIELDS:
             fail('Esquema con campos no permitidos.')
         if visual.get('type') == 'relationship' and isinstance(visual.get('items'), list):
             labels = [str(it.get('label', '')).strip() for it in visual['items'] if isinstance(it, dict)]
             if labels and any(DATE_PREFIX_RX.match(lbl) for lbl in labels):
                 visual['type'] = 'sequence'
-        if visual['type'] not in ('sequence', 'relationship', 'table'):
-            raise InvalidEnumError('Tipo de esquema no permitido; usa sequence, relationship o table.')
+        if visual['type'] not in VISUAL_TYPES:
+            raise InvalidEnumError('Tipo de esquema no permitido; usa ' + ', '.join(VISUAL_TYPES) + '.')
         validate_generated_text(visual['title'], label='Título de esquema', maximum=140)
         validate_generated_text(visual['caption'], label='Descripción de esquema', maximum=700)
         items = visual['items']
-        if not isinstance(items, list) or not 2 <= len(items) <= 12:
-            fail('Cada esquema necesita entre dos y doce elementos.')
+        maximo = 16 if visual['type'] == 'timeline' else 12
+        if not isinstance(items, list) or not 2 <= len(items) <= maximo:
+            fail(f'Cada esquema necesita entre dos y {maximo} elementos.')
         for item in items:
-            if not isinstance(item, dict) or set(item) != {'label', 'detail'}:
+            if not isinstance(item, dict):
+                fail('Elemento de esquema con campos no permitidos.')
+            for clave in ITEM_OPTIONAL_FIELDS:
+                if item.get(clave) is None:
+                    item.pop(clave, None)
+            if not {'label', 'detail'} <= set(item) or set(item) - {'label', 'detail'} - ITEM_OPTIONAL_FIELDS:
                 fail('Elemento de esquema con campos no permitidos.')
             validate_generated_text(item['label'], label='Etiqueta de esquema', maximum=100)
             validate_generated_text(item['detail'], label='Detalle de esquema', maximum=360)
+        if visual['type'] == 'timeline':
+            _validar_cronologia(items)
+        elif visual['type'] == 'comparison':
+            _validar_comparacion(visual)
+        else:
+            visual.pop('columns', None)
+            for item in items:
+                for clave in ITEM_OPTIONAL_FIELDS:
+                    item.pop(clave, None)
         visual['evidence'] = validate_evidence(visual['evidence'], known, owner='Cada esquema')
     return data
+
+
+VISUAL_FIELDS = {'type', 'title', 'items', 'caption', 'evidence'}
+VISUAL_TYPES = ('sequence', 'relationship', 'table', 'timeline', 'comparison')
+ITEM_OPTIONAL_FIELDS = {'start', 'end', 'lane', 'values'}
+TIMELINE_LANES = ('contexto', 'persona', 'obra', 'acontecimiento')
+
+
+def _validar_cronologia(items):
+    """Cada hito necesita un año inicial entero; el final, si existe, no puede ser anterior."""
+    for item in items:
+        inicio, fin = item.get('start'), item.get('end')
+        if isinstance(inicio, bool) or not isinstance(inicio, int) or not -3500 <= inicio <= 2100:
+            fail(f'El hito «{item["label"]}» necesita start: un año entero entre -3500 y 2100 (negativo para a. C.).')
+        if fin is not None and (isinstance(fin, bool) or not isinstance(fin, int) or not inicio <= fin <= 2100):
+            fail(f'El hito «{item["label"]}» tiene un end inválido: debe ser un año entero igual o posterior a start.')
+        carril = item.get('lane', 'acontecimiento')
+        if carril not in TIMELINE_LANES:
+            raise InvalidEnumError('lane debe ser contexto, persona, obra o acontecimiento.')
+        item['lane'] = carril
+        item.pop('values', None)
+
+
+def _validar_comparacion(visual):
+    """Cuadro comparativo: de dos a cuatro columnas y un valor por columna en cada fila."""
+    columnas = visual.get('columns')
+    if not isinstance(columnas, list) or not 2 <= len(columnas) <= 4:
+        fail('Un cuadro comparativo necesita columns con entre dos y cuatro elementos que comparar.')
+    for columna in columnas:
+        validate_generated_text(columna, label='Columna de cuadro comparativo', maximum=60)
+    for item in visual['items']:
+        valores = item.get('values')
+        if not isinstance(valores, list) or len(valores) != len(columnas):
+            fail(f'La fila «{item["label"]}» del cuadro comparativo necesita un valor por columna ({len(columnas)}).')
+        for valor in valores:
+            validate_generated_text(valor, label='Celda de cuadro comparativo', maximum=240)
+        for clave in ('start', 'end', 'lane'):
+            item.pop(clave, None)

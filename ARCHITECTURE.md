@@ -1162,6 +1162,30 @@ voces y calcula con music21 el orden de entrada y la proporción de ataques simu
 muestran al alumnado como «Edición: corpus libre de music21»; un `catalog_id` inexistente deja la
 petición sin resolver. La colección de madrigales de Monteverdi del corpus queda fuera por su texto OCR.
 
+## Elementos visuales de estudio (pedagogy:12)
+
+`visualizations` admite, además de `sequence`, `relationship` y `table`, dos tipos estructurados:
+
+- **`timeline`** (cronología de época): cada item lleva `start` (año entero; negativo, a. C.), `end` opcional y
+  `lane` (`contexto` para reinados, periodos o instituciones; `persona`; `obra`; `acontecimiento`). Admite hasta 16
+  hitos. `validation._validar_cronologia` exige años enteros coherentes y asigna `acontecimiento` por defecto.
+- **`comparison`** (cuadro comparativo): `columns` con 2-4 elementos que comparar y, en cada item, `values` con un
+  texto por columna. `validation._validar_comparacion` comprueba la cardinalidad.
+
+Los campos opcionales solo se conservan en su tipo y los nulos se eliminan; los esquemas básicos no cambian. En el
+esquema de respuesta del agente pedagógico son propiedades opcionales; el contrato de evidencias es el mismo de
+cualquier esquema. Las cronologías de épocas posteriores a la Edad Media ya no usan el componente determinista
+`linea_temporal`, reservado a los tratadistas antiguos y medievales.
+
+Al servir o exportar una propuesta, `render.marcar_fechas_documentadas` recorre los hitos y los marca con
+`fecha_documentada` y `fuente_fecha` usando `music.didactic.fuente_que_documenta_hito`: el año y el nombre (una
+palabra de cuatro o más letras o un ordinal romano) deben figurar en la misma cita de la propuesta. El navegador
+dibuja la cronología en SVG (`componentes/visuales.js`: bandas de contexto, barras de vida, puntos de obras y
+acontecimientos, con reparto en filas para que no se solapen) y una lista con los detalles; en la guía las fechas
+sin fuente aparecen atenuadas y con aviso, y el material del alumnado, las diapositivas y el Markdown del alumnado
+solo incluyen las documentadas. El Markdown del profesor representa la cronología como tabla con la marca «fecha
+sin fuente en la biblioteca» y el cuadro comparativo como tabla de varias columnas (`render.lineas_markdown_visual`).
+
 ## Servicio de fondo persistente y acceso remoto vía Tailscale
 
 Para permitir el uso continuo de Arkhé desde dispositivos externos (como tabletas Android o iPad) mientras el Mac permanece encendido:
