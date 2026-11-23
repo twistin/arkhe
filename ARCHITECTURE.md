@@ -660,11 +660,14 @@ obligatorios y no reconstruye esquemas. La validación posterior sigue siendo
 obligatoria. Las citas solo permiten normalización de espacios; cambios de
 puntuación, elipsis, traducciones y aproximaciones se rechazan.
 
-El transporte DeepSeek admite un único reintento por petición ante HTTP 429,
-5xx o timeout, con backoff fijo de 0.5 segundos. No repite 401/403, otros 4xx ni
-errores de conexión distintos de timeout. Este mecanismo es independiente de la
-reparación de contenido: como máximo seis peticiones para tres intentos, sin contar
-las llamadas separadas de recuperación. `transport_retries` registra las repeticiones
+El transporte compatible con OpenAI (DeepSeek, Mistral, Gemini) reintenta HTTP 429 y
+5xx hasta dos veces con esperas de 2 y 6 segundos (`ESPERAS_REINTENTO` en
+`llm/openai_compatible.py`), respetando `Retry-After` hasta `ESPERA_MAXIMA` (30 s); un
+timeout admite un único reintento a los 0,5 segundos. La espera es cancelable y emite
+el evento de progreso `stage`. No repite 401/403, otros 4xx ni errores de conexión
+distintos de timeout. Este mecanismo es independiente de la reparación de contenido:
+como máximo nueve peticiones para tres intentos, sin contar las llamadas separadas de
+recuperación. `transport_retries` registra las repeticiones
 HTTP realizadas por el cliente generativo.
 
 `docente-ai runs stats --limit N` y el bloque de Ajustes consultan las últimas N
@@ -1226,9 +1229,13 @@ construir el valor del selector; no convierten la medianoche a UTC. El avance
 entre días utiliza fechas de calendario para respetar cambios de horario.
 
 Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
-proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
-texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
-se repite la petición ni se guarda un resultado parcial como válido.
+proveedor y pérdida de conexión. Ante HTTP 429 o 5xx antes de recibir texto (por
+ejemplo, el 503 de Gemini cuando su modelo está saturado) se hacen hasta dos
+reintentos, esperando 2 y 6 segundos; si el proveedor envía `Retry-After`, se
+respeta hasta 30 segundos, y si pide más se avisa sin esperar. La espera se puede
+cancelar y el progreso muestra «reintento 1 de 2». Ante tiempo agotado o errores
+de conexión se permite un único reintento. Tras recibir texto no se repite la
+petición ni se guarda un resultado parcial como válido.
 
 ### Auditoría reproducible de clases CSS
 

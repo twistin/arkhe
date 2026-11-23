@@ -1274,9 +1274,13 @@ construir el valor del selector; no convierten la medianoche a UTC. El avance
 entre días utiliza fechas de calendario para respetar cambios de horario.
 
 Las interrupciones remotas distinguen tiempo de espera, indisponibilidad del
-proveedor y pérdida de conexión. Se permite un único reintento antes de recibir
-texto también ante errores de conexión o protocolo HTTP; tras recibir texto no
-se repite la petición ni se guarda un resultado parcial como válido.
+proveedor y pérdida de conexión. Ante HTTP 429 o 5xx antes de recibir texto (por
+ejemplo, el 503 de Gemini cuando su modelo está saturado) se hacen hasta dos
+reintentos, esperando 2 y 6 segundos; si el proveedor envía `Retry-After`, se
+respeta hasta 30 segundos, y si pide más se avisa sin esperar. La espera se puede
+cancelar y el progreso muestra «reintento 1 de 2». Ante tiempo agotado o errores
+de conexión se permite un único reintento. Tras recibir texto no se repite la
+petición ni se guarda un resultado parcial como válido.
 
 ### Navegación en móvil
 

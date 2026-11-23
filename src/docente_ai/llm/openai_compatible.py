@@ -3,7 +3,9 @@
 import json
 import logging
 import re
-from docente_ai.generation.live import live_transport, current_execution, transport_extensions
+from docente_ai.generation.live import (
+    GenerationCancelled, live_transport, current_execution, emit_live, transport_extensions,
+)
 import httpx
 import time
 from copy import deepcopy
@@ -11,6 +13,76 @@ from docente_ai.secrets import get_secret
 from docente_ai.llm.presets import PRESETS
 from docente_ai.generation.errors import ProviderError, NetworkError, AuthorizationError, GenerationLengthError
 from docente_ai.generation.prompt import response_schema, compact
+
+# Errores transitorios (429 y 5xx) antes de recibir texto: reintentos con espera creciente.
+# Gemini devuelve 503 cuando su modelo está saturado y suele recuperarse en unos segundos.
+ESPERAS_REINTENTO = (2.0, 6.0)
+# Si el proveedor pide esperar más que esto (Retry-After), no se bloquea la generación.
+ESPERA_MAXIMA = 30.0
+
+
+class ProveedorSaturado(NetworkError):
+    """Respuesta transitoria del proveedor (429/5xx) que admite reintento con espera."""
+
+    def __init__(self, mensaje, status=None, retry_after=None):
+        super().__init__(mensaje)
+        self.status = status
+        self.retry_after = retry_after
+
+
+def segundos_retry_after(headers) -> float | None:
+    """Interpreta Retry-After en segundos o como fecha HTTP."""
+    valor = (headers.get('retry-after') or '').strip() if headers is not None else ''
+    if not valor:
+        return None
+    try:
+        return max(0.0, float(valor))
+    except ValueError:
+        pass
+    try:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+        fecha = parsedate_to_datetime(valor)
+        if fecha.tzinfo is None:
+            fecha = fecha.replace(tzinfo=timezone.utc)
+        return max(0.0, (fecha - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def espera_reintento(intentos_previos: int, retry_after: float | None) -> float | None:
+    """Segundos que esperar antes del siguiente intento, o None si no hay que reintentar."""
+    if intentos_previos >= len(ESPERAS_REINTENTO):
+        return None
+    espera = ESPERAS_REINTENTO[intentos_previos]
+    if retry_after is not None:
+        if retry_after > ESPERA_MAXIMA:
+            return None
+        espera = max(espera, retry_after)
+    return espera
+
+
+def esperar_cancelable(segundos: float) -> None:
+    execution = current_execution()
+    if execution:
+        if execution.cancelled.wait(segundos):
+            execution.check()
+    else:
+        time.sleep(segundos)
+
+
+def mensaje_saturado(proveedor: str, status, intentos: int, retry_after: float | None) -> str:
+    if status == 429:
+        causa = f'{proveedor} ha limitado las peticiones (HTTP 429)'
+    elif status:
+        causa = f'{proveedor} no está disponible o está saturado (HTTP {status})'
+    else:
+        causa = f'{proveedor} interrumpió la generación temporalmente'
+    texto = f'{causa} y no respondió tras {intentos} intento{"s" if intentos != 1 else ""}.'
+    if retry_after is not None and retry_after > ESPERA_MAXIMA:
+        minutos = max(1, round(retry_after / 60))
+        texto += f' Indica que esperes unos {minutos} min.'
+    return texto + ' Prueba de nuevo en unos minutos o cambia de modelo o de proveedor en Ajustes.'
 
 logger = logging.getLogger(__name__)
 
@@ -219,10 +291,22 @@ class OpenAICompatibleGenerator:
             and body['response_format'].get('type') == 'json_schema'
         )
 
+    def _nombre_proveedor(self) -> str:
+        return PRESETS.get(self.settings.provider, {}).get('name') or 'El proveedor'
+
+    def _avisar_reintento(self, status, intento: int, espera: float) -> None:
+        motivo = 'ha limitado las peticiones' if status == 429 else 'está saturado'
+        detalle = f' (HTTP {status})' if status else ''
+        mensaje = (f'{self._nombre_proveedor()} {motivo}{detalle}; reintento {intento} de '
+                   f'{len(ESPERAS_REINTENTO)} en {espera:g} s…')
+        logger.warning(mensaje)
+        emit_live('stage', message=mensaje)
+
     def _request(self, method: str, path: str, body=None) -> dict:
         if self.client is None:
             raise ProviderError('Generador remoto no inicializado.')
         network_attempts = 0
+        saturado_intentos = 0
         schema_fallback_done = False
         while True:
             try:
@@ -231,13 +315,17 @@ class OpenAICompatibleGenerator:
                 if resp.status_code in (401, 403):
                     raise AuthorizationError(f'Error de autorización con el proveedor ({resp.status_code}). Comprueba tu clave API y saldo en Ajustes.')
                 transient = resp.status_code == 429 or 500 <= resp.status_code <= 599
-                if transient and network_attempts == 0:
-                    network_attempts += 1
-                    self.transport_retries += 1
-                    time.sleep(0.5)
-                    continue
                 if transient:
-                    raise NetworkError(f'El proveedor no está disponible (HTTP {resp.status_code}) tras un reintento.')
+                    retry_after = segundos_retry_after(resp.headers)
+                    espera = espera_reintento(saturado_intentos, retry_after)
+                    if espera is not None:
+                        saturado_intentos += 1
+                        self.transport_retries += 1
+                        self._avisar_reintento(resp.status_code, saturado_intentos, espera)
+                        esperar_cancelable(espera)
+                        continue
+                    raise NetworkError(mensaje_saturado(self._nombre_proveedor(), resp.status_code,
+                                                        saturado_intentos + 1, retry_after))
                 if resp.status_code == 400 and self.settings.provider == 'gemini':
                     categoria, err = self._clasificar_http_error(resp)
                     if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
@@ -253,6 +341,8 @@ class OpenAICompatibleGenerator:
                 if not isinstance(data, dict):
                     raise ValueError
                 return data
+            except GenerationCancelled:
+                raise
             except httpx.TimeoutException:
                 if network_attempts == 0:
                     network_attempts += 1
@@ -332,6 +422,7 @@ class OpenAICompatibleGenerator:
         body = self._payload(messages)
         body['stream'] = True
         network_attempts = 0
+        saturado_intentos = 0
         schema_fallback_done = False
         while True:
             chunks, size, usage, finish = [], 0, {}, None
@@ -344,7 +435,8 @@ class OpenAICompatibleGenerator:
                     if response.status_code in (401, 403):
                         raise AuthorizationError('El proveedor rechazó la autorización.')
                     if response.status_code == 429 or 500 <= response.status_code <= 599:
-                        raise NetworkError('El proveedor no está disponible temporalmente.')
+                        raise ProveedorSaturado('El proveedor no está disponible temporalmente.',
+                                                response.status_code, segundos_retry_after(response.headers))
                     if response.status_code == 400 and self.settings.provider == 'gemini':
                         categoria, err = self._clasificar_http_error(response)
                         if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
@@ -381,7 +473,8 @@ class OpenAICompatibleGenerator:
                                     if (isinstance(err_code, int) and (err_code == 429 or 500 <= err_code <= 599)) or err_status in (
                                         'RESOURCE_EXHAUSTED', 'UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED'
                                     ):
-                                        raise NetworkError('El proveedor interrumpió la generación temporalmente.')
+                                        raise ProveedorSaturado('El proveedor interrumpió la generación temporalmente.',
+                                                                err_code if isinstance(err_code, int) else None)
                                     raise ProviderError('El proveedor devolvió un error durante la transmisión.')
                                 if isinstance(event.get('usage'), dict): usage = event['usage']
                                 choices = event.get('choices', [])
@@ -442,9 +535,21 @@ class OpenAICompatibleGenerator:
                         raise NetworkError('La transmisión se interrumpió antes de completar el JSON.')
                 return self._validate({'usage': usage, 'choices': [{
                     'finish_reason': finish, 'message': {'content': content}}]})
+            except GenerationCancelled:
+                raise
             except (httpx.RequestError, NetworkError) as exc:
                 # Repetir transporte solo antes de mostrar texto; no concatenar salidas de dos peticiones.
                 if current_execution(): current_execution().check()
+                if isinstance(exc, ProveedorSaturado) and not chunks:
+                    espera = espera_reintento(saturado_intentos, exc.retry_after)
+                    if espera is not None:
+                        saturado_intentos += 1
+                        self.transport_retries += 1
+                        self._avisar_reintento(exc.status, saturado_intentos, espera)
+                        esperar_cancelable(espera)
+                        continue
+                    raise NetworkError(mensaje_saturado(self._nombre_proveedor(), exc.status,
+                                                        saturado_intentos + 1, exc.retry_after)) from exc
                 if network_attempts == 0 and not chunks:
                     network_attempts += 1
                     self.transport_retries += 1

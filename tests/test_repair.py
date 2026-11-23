@@ -248,7 +248,8 @@ def test_deepseek_un_reintento_backoff(monkeypatch, status):
     generator, pauses = setup_deepseek(monkeypatch, handler)
     with generator:
         result = generator.generate([{'role': 'user', 'content': 'Pregunta'}])
-    assert len(calls) == 2 and pauses == [0.5]
+    # Errores HTTP transitorios: primera espera de 2 s; tiempo agotado: 0,5 s.
+    assert len(calls) == 2 and pauses == [0.5 if status == 'timeout' else 2.0]
     assert result['metrics']['transport_retries'] == 1
     payload = json.loads(calls[0].content)
     assert payload['response_format'] == {'type': 'json_object'}
@@ -264,8 +265,9 @@ def test_deepseek_fallos_acotados(monkeypatch, status, cls):
     generator, pauses = setup_deepseek(monkeypatch, handler)
     with generator, pytest.raises(cls):
         generator.generate([{'role': 'user', 'content': 'Pregunta'}])
-    assert len(calls) == (2 if status == 503 else 1)
-    assert len(pauses) == (1 if status == 503 else 0)
+    # 503 persistente: tres intentos con esperas de 2 y 6 s; el resto no se reintenta.
+    assert len(calls) == (3 if status == 503 else 1)
+    assert pauses == ([2.0, 6.0] if status == 503 else [])
 
 
 def test_deepseek_esquema_y_quote_permitidos(monkeypatch):
