@@ -1,4 +1,5 @@
 import { confirmar } from '../componentes/dialogo.js';
+import { camposArchivoMusicxml, prepararArchivoMusicxml } from '../componentes/importar-musicxml.js';
 import { api } from '../api.js';
 import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { queue, refresh } from '../componentes/trabajos.js';
@@ -377,15 +378,7 @@ function modalImportarMusicxmlCatalogo({ work, composer, onDone }) {
     `    <label><input type="checkbox" name="verificado" checked> ` +
     `<strong>Marcar como verificado por el profesor</strong></label>`,
     `  </div>`,
-    `  <div class="form-group">`,
-    `    <label><strong>Subir archivo MusicXML (.musicxml o .xml):</strong></label>`,
-    `    <input type="file" name="file" accept=".musicxml,.xml" class="input-file">`,
-    `  </div>`,
-    `  <div class="form-group">`,
-    `    <label><strong>O pegar directamente código MusicXML:</strong></label>`,
-    `    <textarea name="musicxml" class="textarea" rows="8" ` +
-    `placeholder="<?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?>&#10;<score-partwise..."></textarea>`,
-    `  </div>`,
+    camposArchivoMusicxml(),
     `  <div class="form-actions" style="margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: flex-end;">`,
     `    <button type="button" class="button ghost" data-action="close-dialog">Cancelar</button>`,
     `    <button type="submit" class="button primary">${icon('upload')}Guardar en el catálogo</button>`,
@@ -395,19 +388,7 @@ function modalImportarMusicxmlCatalogo({ work, composer, onDone }) {
 
   const form = dialog.querySelector('.import-musicxml-catalog-form');
   if (!form) return;
-  const fileInput = form.querySelector('input[type="file"]');
-  const textArea = form.querySelector('textarea[name="musicxml"]');
-
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = ev => {
-        textArea.value = ev.target.result;
-      };
-      reader.readAsText(file);
-    }
-  });
+  const partituraParaEnviar = prepararArchivoMusicxml(form);
 
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -416,17 +397,16 @@ function modalImportarMusicxmlCatalogo({ work, composer, onDone }) {
     submitBtn.textContent = 'Guardando e importando…';
     try {
       const formData = new FormData(form);
-      const xmlContent = (formData.get('musicxml') || '').trim();
       const fuenteVal = (formData.get('fuente') || '').trim();
       const titVal = (formData.get('titulo') || '').trim();
       const compVal = (formData.get('compositor') || '').trim();
       const verificadoVal = form.querySelector('input[name="verificado"]')?.checked !== false;
 
-      if (!xmlContent) throw new Error('Debes seleccionar un archivo o pegar el código MusicXML.');
       if (!fuenteVal) throw new Error('Debes indicar la fuente de la transcripción.');
+      const partitura = await partituraParaEnviar();
 
       await api('/catalog/import-musicxml', {
-        musicxml: xmlContent,
+        ...partitura,
         fuente: fuenteVal,
         titulo: titVal,
         compositor: compVal,

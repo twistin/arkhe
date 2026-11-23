@@ -287,6 +287,17 @@ ese catálogo. La guía del profesor muestra cada ejemplo dentro de su sección,
 de las entradas de las voces y la textura, y permite cambiar los compases. El material del alumnado
 muestra el mismo fragmento con la indicación «Observa».
 
+### Importar una transcripción MusicXML
+
+«Importar MusicXML» admite archivos `.musicxml`, `.xml` y `.mxl` (MusicXML comprimido, una de las
+opciones de exportación de MuseScore y otros editores, que ocupa mucho menos). El límite es de 10 MB por
+archivo; se cambia con la variable de entorno `ARKHE_LIMITE_PARTITURA_MB`. El diálogo muestra el
+nombre y el tamaño del archivo elegido y avisa antes de enviarlo si supera el límite. Como Arkhé
+recorta por compases, basta con exportar los compases y las voces que se vayan a usar.
+
+La partitura se guarda siempre en `data/ejemplos/` del espacio de trabajo: el servidor no acepta
+otra carpeta de destino enviada desde el navegador.
+
 ## Instalación
 
 Requisitos: Python 3.12 y uv. Desde la raíz del proyecto:

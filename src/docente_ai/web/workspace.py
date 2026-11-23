@@ -25,6 +25,7 @@ import yaml
 
 from docente_ai.agents.pedagogy import context_for
 from docente_ai.config import SCHEMAS, load
+from docente_ai.teaching.musicxml_entrada import limite_partitura_bytes
 from docente_ai.llm.generation import OllamaGenerator
 from docente_ai.generation.service import (
     ask, cleanup_stale_runs as _cleanup_stale_runs, edit_run as _edit_run,
@@ -503,6 +504,7 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                 'api_key_configured': secret_configured(gen_cfg.secret_name) if gen_provider in PRESETS and provider_info['is_remote'] else False,
                 'provider_info': provider_info, 'pedagogy_provider_info': pedagogy_info, 'provider_presets': PRESETS,
                 'music_capabilities': self.music_capabilities(),
+                'limites': {'partitura_bytes': limite_partitura_bytes()},
                 'run_stats': run_stats(self.db, 100)}
 
     def weekly_planner(self, target_date=None):
@@ -793,12 +795,14 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
     def import_score_musicxml(self, run_id: str, request_id: str, data: dict) -> dict:
         from datetime import datetime, timezone
         from docente_ai.generation.service import import_score_musicxml as _import_xml
-        xml_content = data.get('musicxml') or data.get('content') or ''
+        from docente_ai.teaching.musicxml_entrada import musicxml_desde_peticion
+        xml_content = musicxml_desde_peticion(data)
         fuente = data.get('fuente') or ''
         titulo = data.get('titulo')
         compositor = data.get('compositor')
         compases = data.get('compases') or '1-12'
-        dest = data.get('directorio_destino') or (self.root / 'data/ejemplos')
+        # El destino lo fija el servidor: nunca se acepta una ruta enviada por el cliente.
+        dest = self.root / 'data/ejemplos'
         verificado = data.get('verificado', True)
         v_por = data.get('verificado_por') or 'profesor'
         v_en = data.get('verificado_en') or (datetime.now(timezone.utc).isoformat() if verificado else None)
@@ -820,12 +824,14 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
     def import_catalog_musicxml(self, data: dict) -> dict:
         from datetime import datetime, timezone
         from docente_ai.teaching.score_resolver import importar_transcripcion_musicxml
-        xml_content = data.get('musicxml') or data.get('content') or ''
+        from docente_ai.teaching.musicxml_entrada import musicxml_desde_peticion
+        xml_content = musicxml_desde_peticion(data)
         fuente = data.get('fuente') or ''
         titulo = data.get('titulo') or data.get('work') or ''
         compositor = data.get('compositor') or data.get('composer') or ''
         compases = data.get('compases') or '1-12'
-        dest = data.get('directorio_destino') or (self.root / 'data/ejemplos')
+        # El destino lo fija el servidor: nunca se acepta una ruta enviada por el cliente.
+        dest = self.root / 'data/ejemplos'
         verificado = data.get('verificado', True)
         v_por = data.get('verificado_por') or 'profesor'
         v_en = data.get('verificado_en') or (datetime.now(timezone.utc).isoformat() if verificado else None)

@@ -26,6 +26,7 @@ from docente_ai.generation.render import (
 from docente_ai.generation.service import get_run
 from docente_ai.library.service import show_document, authorize_document, update_document, original_file
 from docente_ai.web.workspace import Workspace, SUFFIXES, MAX_BYTES
+from docente_ai.teaching.musicxml_entrada import PartituraDemasiadoGrande
 
 STATIC = Path(__file__).parent / 'static'
 
@@ -153,12 +154,22 @@ class LocalOnly(BaseHTTPMiddleware):
         return response
 
 
-async def body(request):
+LIMITE_JSON = 200_000
+
+
+class SolicitudDemasiadoGrande(ValueError):
+    """Cuerpo de petición por encima del límite de su ruta; se responde con 413."""
+
+
+async def body(request, limite=LIMITE_JSON, mensaje='Solicitud demasiado grande.'):
+    declarado = request.headers.get('content-length')
+    if declarado and declarado.isdigit() and int(declarado) > limite:
+        raise SolicitudDemasiadoGrande(mensaje)
     chunks, size = [], 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > 200_000:
-            raise ValueError('Solicitud demasiado grande.')
+        if size > limite:
+            raise SolicitudDemasiadoGrande(mensaje)
         chunks.append(chunk)
     try:
         data = json.loads(b''.join(chunks))
@@ -453,14 +464,20 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
         req_id = request.path_params['req_id']
         return JSONResponse(await run_in_threadpool(ws.search_open_score_repos, run_id, req_id, data))
 
+    async def body_partitura(request):
+        from docente_ai.teaching.musicxml_entrada import describir_limite, limite_peticion_partitura_bytes
+        return await body(request, limite_peticion_partitura_bytes(),
+                          f'La partitura supera el límite de {describir_limite()}. '
+                          'Exporta solo los compases y las voces que vayas a usar.')
+
     async def import_musicxml(request):
-        data = await body(request)
+        data = await body_partitura(request)
         run_id = request.path_params['id']
         req_id = request.path_params['req_id']
         return JSONResponse(await run_in_threadpool(ws.import_score_musicxml, run_id, req_id, data))
 
     async def catalog_import_musicxml(request):
-        data = await body(request)
+        data = await body_partitura(request)
         return JSONResponse(await run_in_threadpool(ws.import_catalog_musicxml, data))
 
     async def record_create(request):
@@ -665,6 +682,9 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
     async def error(request, exc):
         return JSONResponse({'error': str(exc)}, status_code=400)
 
+    async def demasiado_grande(request, exc):
+        return JSONResponse({'error': str(exc)}, status_code=413)
+
     routes = [Route('/', index), Route('/api/state', state), Route('/api/status', status), Route('/api/inbox', inbox),
               Route('/api/jobs', jobs),
               Route('/api/jobs/{id}/events', job_events),
@@ -724,7 +744,7 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
         from docente_ai.web.privacy import privacy
         routes.append(Route('/privacy', privacy))
         routes.extend([Route('/login', login, methods=['GET', 'POST']), Route('/api/logout', logout, methods=['POST'])])
-    app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={ValueError: error, OSError: error, sqlite3.Error: error})
+    app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={SolicitudDemasiadoGrande: demasiado_grande, PartituraDemasiadoGrande: demasiado_grande, ValueError: error, OSError: error, sqlite3.Error: error})
     if server:
         from docente_ai.web.server import ServerOnly
         app.add_middleware(ServerOnly, settings=server, token=token, auth=auth)
