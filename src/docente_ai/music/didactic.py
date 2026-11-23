@@ -1089,6 +1089,32 @@ def formatear_fuente_corta(autor: str, titulo: str, max_chars_titulo: int = 28) 
     return autor_str or titulo_corto
 
 
+def _normalizar_texto_hito(texto: str) -> str:
+    import unicodedata
+    return unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode('ascii').lower()
+
+
+def _fuente_que_documenta_hito(nombre: str, ano: int | None, evidence: list[dict[str, Any]] | None) -> str | None:
+    """Devuelve la fuente corta de un pasaje citado que contiene el año y el nombre del hito, o None."""
+    if not evidence or ano is None:
+        return None
+    tokens = [t for t in re.findall(r'[a-z]+', _normalizar_texto_hito(nombre)) if len(t) >= 4]
+    if not tokens:
+        return None
+    patron_ano = re.compile(rf'(?<!\d){abs(int(ano))}(?!\d)')
+    for ev in evidence:
+        if not isinstance(ev, dict):
+            continue
+        texto = ' '.join([str(ev.get('text') or ''), str(ev.get('quote') or '')]
+                         + [str(p) for p in (ev.get('passages') or [])])
+        if patron_ano.search(texto) and any(t in _normalizar_texto_hito(texto) for t in tokens):
+            meta = ev.get('metadata') or {}
+            autor_doc = (meta.get('authors') or [''])[0] or ev.get('source_author') or ''
+            titulo_doc = meta.get('title') or ev.get('source_title') or ''
+            return formatear_fuente_corta(autor_doc, titulo_doc, max_chars_titulo=26) or 'fuente citada'
+    return None
+
+
 def construir_hitos_linea_temporal(
     evidence: list[dict[str, Any]] | None = None,
     autores_solicitados: list[str] | None = None,
@@ -1168,6 +1194,10 @@ def construir_hitos_linea_temporal(
                 ano_num = inicio or 0
 
             if _esta_en_rango(ano_num):
+                # Una fecha propuesta por el modelo solo cuenta como documentada si un pasaje
+                # citado de la propuesta contiene el año junto al nombre. Nunca se da por
+                # verificada: eso solo lo hace el profesor sobre una ficha de cronología.
+                respaldo = _fuente_que_documenta_hito(autor_hm, ano_num, evidence)
                 hitos.append({
                     'key': f"mod_{_normalizar(autor_hm)[:12]}",
                     'autor': autor_hm,
@@ -1175,10 +1205,11 @@ def construir_hitos_linea_temporal(
                     'ano_numerico': ano_num,
                     'aproximado': True,
                     'obra': hm.get('obra') or '',
-                    'fuente': hm.get('fuente') or 'Propuesta curricular',
-                    'sin_fuente': False,
-                    'cronologia_verificada': True,
-                    'fecha_documentada': True,
+                    'fuente': respaldo or 'propuesta del modelo, sin fuente',
+                    'sin_fuente': respaldo is None,
+                    'cronologia_verificada': False,
+                    'fecha_documentada': respaldo is not None,
+                    'origen': 'fuente_citada' if respaldo else 'modelo',
                 })
 
     texto_contexto = f"{topic or ''} {subject or ''} {periodo or ''}"
@@ -1981,6 +2012,7 @@ def resolver_componente_didactico(
                 'svg': None,
             }
 
+        sin_respaldo = [h for h in hitos if h.get('sin_fuente')]
         svg_docente = generar_svg_linea_temporal(hitos, para_alumnado=False, ano_min=inicio_num, ano_max=fin_num)
         svg_alumnado = generar_svg_linea_temporal(hitos, para_alumnado=True, ano_min=inicio_num, ano_max=fin_num)
         return {
@@ -1989,9 +2021,15 @@ def resolver_componente_didactico(
             'svg': svg_docente,
             'svg_alumnado': svg_alumnado,
             'hitos': hitos,
-            'descripcion': 'Eje cronológico real construido a partir de los autores y fuentes documentadas en la propuesta.',
+            'descripcion': (
+                'Eje cronológico construido a partir de los autores y fuentes documentadas en la propuesta.'
+                if not sin_respaldo else
+                f'Eje cronológico con {len(sin_respaldo)} fecha(s) propuesta(s) por el modelo sin fuente en la '
+                'biblioteca: compruébalas antes de usarlas. El alumnado solo ve las fechas documentadas.'
+            ),
             'calculado_teoria': False,
-            'verificado': True,
+            'verificado': not sin_respaldo,
+            'hitos_sin_fuente': [h['autor'] for h in sin_respaldo],
             'estado': 'cumplido',
         }
 

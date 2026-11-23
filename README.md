@@ -183,6 +183,8 @@ de lo factual:
   a partir de los autores y fuentes documentales de la propuesta (Platón, Aristóteles, Aristóxeno, etc.) en temas de la Antigüedad y Teoría Medieval, o a partir de los hitos fechados del propio periodo en épocas posteriores (evitando extraer tratadistas griegos por menciones tangenciales en libros del Barroco o siglos posteriores). Si un autor solicitado
   carece de fuente autorizada en biblioteca, se marca como `[sin fuente en la biblioteca]` en la guía docente y se excluye
   del material del alumnado.
+  Lo mismo ocurre con las fechas que propone el modelo: solo cuentan como documentadas si un pasaje citado de la
+  propuesta recoge el año junto al nombre; si no, la guía las marca «[sin fuente]» y el alumnado no las ve.
 
 Solo los componentes basados en proporciones o estructura llevan el distintivo «✓ Calculado a partir de la teoría».
 Cada componente didáctico valida su ámbito cronológico y estilístico (`config/componentes_por_tema.yaml`): los componentes de la Antigüedad (`tetracordos`, `gran_sistema_perfecto`, `monocordio`) se restringen a su periodo histórico y se descartan con motivo visible en la guía docente si se solicitan para periodos posteriores (p. ej. siglo XVI o Barroco). Asimismo, las fichas temáticas declaran su periodo de aplicación (`periodo`), derivan periodos incompatibles de forma automática y limpian numerales romanos de monarcas o capítulos (p. ej. «Luis XV») para no confundirlos con «siglo XV», permitiendo además desmarcar fichas aplicables en «He entendido esto» antes de generar; la detección de audiciones del siglo XV aplica las mismas guardas.
