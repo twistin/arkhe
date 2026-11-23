@@ -76,3 +76,10 @@ Los manifiestos de ambos perfiles conservan el mismo navegador, plataforma y
 viewport. El resumen de clases y ganchos está en `tmp/ui-smoke/auditoria-clases.txt`;
 la lista de excepciones, con un motivo por entrada, reside en `GANCHOS` dentro de
 `scripts/auditar_clases_css.py`. No se añaden dependencias.
+
+La comparación con las copias previas a la actualización confirma que la propuesta
+abierta de escritorio coincide píxel a píxel con la última ejecución previa de la
+suite. En impresión de escritorio hay 14 píxeles de variación de rasterización
+(0,000283 %, delta máximo de 1), dentro de la tolerancia existente; las dimensiones
+y el contenido se conservan. Las otras trece imágenes conservan su huella exacta
+respecto a las capturas aprobadas. El smoke de actualización pasa en ambos perfiles.
