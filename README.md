@@ -1312,6 +1312,13 @@ local no hay reserva. Cuando interviene, el progreso lo anuncia, la portada de l
 propuesta muestra «Generada con DeepSeek · reserva» y el Markdown exportado lo
 indica bajo el aviso de borrador.
 
+Arkhé ya no envía a Gemini turnos vacíos al reparar una respuesta cortada, que
+este rechazaba con «400 INVALID_ARGUMENT», y el registro anota la forma de cada
+petición rechazada (papeles, tamaños y parámetros, sin el texto). Al ordenar
+pasajes por relevancia, una respuesta con JSON cortado ya no descarta el lote
+entero: se aprovechan las puntuaciones completas y solo las que faltan reciben la
+puntuación de reserva.
+
 ### Navegación en móvil
 
 En pantallas de hasta 650 px, Arkhé muestra una barra superior de hasta 64 px con

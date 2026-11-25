@@ -696,6 +696,24 @@ añade la frase correspondiente al Markdown. En la web, `save_models` acepta
 `fallback_consent` en generation.yaml y pedagogy.yaml; `provider_info` expone el
 bloque `reserva` y el estado `proveedores_reserva`.
 
+Turnos vacíos y diagnóstico de rechazos 400. `_payload` pasa los mensajes por
+`mensajes_sin_vacios`: un turno del asistente sin texto (reparación tras una
+respuesta cortada o vacía) se sustituye por `MARCADOR_RESPUESTA_VACIA` para
+conservar la alternancia, y los demás turnos vacíos se eliminan; Gemini responde
+400 INVALID_ARGUMENT a cualquier turno sin texto. La extracción de requisitos, si
+el primer intento no dejó texto, repite la petición original en lugar de pedir una
+corrección de nada. Ante cualquier 400, `_clasificar_http_error` registra
+`forma_peticion(body)`: modelo, papeles, bytes por turno, `max_tokens`,
+`temperature`, `reasoning_effort`, `response_format` y `stream`, nunca el texto. El
+mensaje de Gemini sobre un parámetro vacío se traduce a un error propio.
+
+Relevancia con JSON inválido. Si la respuesta de un lote no es JSON válido (por
+ejemplo, cortada tras `{"scores":[{"id":0,`), `puntuaciones_rescatadas` recupera
+con una expresión regular los pares `{"id": n, "score": s}` completos de ids
+permitidos; los pasajes sin puntuación reciben la de reserva (2) y el lote cuenta
+en `fallback_batches`. Solo si no se rescata ninguno se aplica la reserva al lote
+entero.
+
 `docente-ai runs stats --limit N` y el bloque de Ajustes consultan las últimas N
 ejecuciones (1–10000, por defecto 100), con porcentajes sobre el total, tipos de
 fallo y borradores reparados. Los registros históricos sin clasificación permanecen

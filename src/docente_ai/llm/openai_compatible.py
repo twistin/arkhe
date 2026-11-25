@@ -111,6 +111,44 @@ def _es_objeto_vacio(nodo) -> bool:
     )
 
 
+# Gemini rechaza con 400 INVALID_ARGUMENT cualquier turno sin texto; ocurre al reparar
+# tras una respuesta vacía o cortada. El turno del asistente se conserva con un marcador
+# para no romper la alternancia de papeles.
+MARCADOR_RESPUESTA_VACIA = '(La respuesta anterior llegó vacía o incompleta.)'
+
+
+def mensajes_sin_vacios(messages: list) -> list:
+    """Sustituye los turnos del asistente sin texto y elimina los demás turnos vacíos."""
+    limpios = []
+    for mensaje in messages:
+        contenido = mensaje.get('content')
+        if isinstance(contenido, str) and contenido.strip():
+            limpios.append(mensaje)
+        elif mensaje.get('role') == 'assistant':
+            limpios.append({**mensaje, 'content': MARCADOR_RESPUESTA_VACIA})
+        elif not isinstance(contenido, str):
+            limpios.append(mensaje)
+    return limpios
+
+
+def forma_peticion(body) -> dict:
+    """Describe la petición sin su contenido, para registrar por qué la rechaza un proveedor."""
+    if not isinstance(body, dict):
+        return {}
+    mensajes = body.get('messages') if isinstance(body.get('messages'), list) else []
+    formato = body.get('response_format')
+    return {
+        'modelo': body.get('model'),
+        'papeles': [m.get('role') for m in mensajes if isinstance(m, dict)],
+        'bytes_por_turno': [len(str(m.get('content', '')).encode('utf-8')) for m in mensajes if isinstance(m, dict)],
+        'max_tokens': body.get('max_tokens'),
+        'temperature': body.get('temperature'),
+        'reasoning_effort': body.get('reasoning_effort'),
+        'response_format': formato.get('type') if isinstance(formato, dict) else formato,
+        'stream': body.get('stream'),
+    }
+
+
 def _es_json_objeto_completo(texto: str) -> bool:
     """Indica si el texto recibido forma un objeto JSON sintácticamente completo."""
     if not isinstance(texto, str) or not texto.strip():
@@ -274,9 +312,11 @@ class OpenAICompatibleGenerator:
             self.client.close()
             self.client = None
 
-    def _clasificar_http_error(self, response) -> tuple[str | None, Exception]:
+    def _clasificar_http_error(self, response, body=None) -> tuple[str | None, Exception]:
         """Clasifica rechazos de Gemini sin exponer su mensaje ni datos reenviados."""
         generic = f'Error de API del proveedor ({response.status_code}).'
+        if response.status_code == 400:
+            logger.warning('Petición rechazada con 400 por %s; forma: %s', self._nombre_proveedor(), forma_peticion(body))
         if self.settings.provider != 'gemini' or response.status_code not in (400, 404):
             return None, ProviderError(generic)
         if response.status_code == 404:
@@ -306,6 +346,9 @@ class OpenAICompatibleGenerator:
             return None, AuthorizationError('Gemini rechaza la clave API (400). Comprueba que has guardado una clave de Google AI Studio en Ajustes → Gemini.')
         if 'FAILED_PRECONDITION' == error.get('status'):
             return None, ProviderError('Gemini rechaza las condiciones de acceso del proyecto (400). Comprueba en Google AI Studio la disponibilidad regional y los requisitos de facturación del modelo.')
+        if 'empty' in message and any(term in message for term in ('text', 'content', 'parts', 'parameter')):
+            return None, ProviderError('Gemini rechaza un turno sin texto en la conversación (400). Vuelve a intentarlo; '
+                                       'si se repite, avisa: es un fallo de Arkhé, no de tu configuración.')
         if any(term in message for term in ('reasoning_effort', 'thinking')):
             return None, ProviderError('Gemini rechaza el parámetro de razonamiento para este modelo (400). Comprueba el modelo seleccionado en Ajustes.')
         if any(term in message for term in ('response_schema', 'response_format', 'json_schema', 'schema', 'anyof')):
@@ -314,9 +357,9 @@ class OpenAICompatibleGenerator:
             return None, ProviderError('Gemini rechaza el modelo seleccionado (400). Elige un modelo disponible para tu proyecto en Google AI Studio.')
         return None, ProviderError('Gemini ha rechazado los parámetros de la petición (400). Revisa en Ajustes la clave, el modelo y la capacidad de salida; no se ha obtenido una respuesta válida.')
 
-    def _http_error(self, response):
+    def _http_error(self, response, body=None):
         """Devuelve la excepción clasificada para un error HTTP del proveedor."""
-        return self._clasificar_http_error(response)[1]
+        return self._clasificar_http_error(response, body)[1]
 
     def _puede_degradar_esquema_gemini(self, body) -> bool:
         """Indica si el cuerpo usó json_schema con Gemini y puede degradar a json_object."""
@@ -366,7 +409,7 @@ class OpenAICompatibleGenerator:
                     raise NetworkError(mensaje_saturado(self._nombre_proveedor(), resp.status_code,
                                                         saturado_intentos + 1, retry_after))
                 if resp.status_code == 400 and self.settings.provider == 'gemini':
-                    categoria, err = self._clasificar_http_error(resp)
+                    categoria, err = self._clasificar_http_error(resp, body)
                     if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
                         logger.warning('Gemini rechazó response_format=json_schema (400); reintentando una vez con json_object. Arkhe validará el contrato y las citas.')
                         body = {**body, 'response_format': {'type': 'json_object'}}
@@ -374,7 +417,7 @@ class OpenAICompatibleGenerator:
                         continue
                     raise err
                 if resp.status_code in (400, 404):
-                    raise self._http_error(resp)
+                    raise self._http_error(resp, body)
                 resp.raise_for_status()
                 data = resp.json()
                 if not isinstance(data, dict):
@@ -409,7 +452,7 @@ class OpenAICompatibleGenerator:
         El servicio valida el JSON antes de guardarlo.
         """
         model = self.settings.model
-        messages = deepcopy(messages)
+        messages = mensajes_sin_vacios(deepcopy(messages))
         schema = response_schema(messages, getattr(self, 'response_schema', None))
         instruction = 'Devuelve solo JSON válido. Esquema JSON obligatorio: ' + compact(schema)
         system = next((message for message in messages if message.get('role') == 'system'), None)
@@ -496,7 +539,7 @@ class OpenAICompatibleGenerator:
                         raise ProveedorSaturado('El proveedor no está disponible temporalmente.',
                                                 response.status_code, segundos_retry_after(response.headers))
                     if response.status_code == 400 and self.settings.provider == 'gemini':
-                        categoria, err = self._clasificar_http_error(response)
+                        categoria, err = self._clasificar_http_error(response, body)
                         if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
                             logger.warning('Gemini rechazó response_format=json_schema (400); reintentando una vez con json_object. Arkhe validará el contrato y las citas.')
                             body = {**body, 'response_format': {'type': 'json_object'}}
@@ -505,7 +548,7 @@ class OpenAICompatibleGenerator:
                         else:
                             raise err
                     elif response.status_code in (400, 404):
-                        raise self._http_error(response)
+                        raise self._http_error(response, body)
                     if not retry_schema:
                         response.raise_for_status()
                         with live_transport(response):

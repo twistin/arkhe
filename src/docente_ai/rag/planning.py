@@ -350,6 +350,8 @@ def extract_requirements(topic: str, criteria: str, settings=None, generator_fac
 
             # Reintento (intento 2)
             try:
+                # Sin texto previo (fallo de red o respuesta vacía) no hay nada que corregir:
+                # se repite la petición original. Un turno vacío del asistente provoca 400 en Gemini.
                 messages_retry = messages + [
                     {'role': 'assistant', 'content': raw_output},
                     {
@@ -361,7 +363,7 @@ def extract_requirements(topic: str, criteria: str, settings=None, generator_fac
                             "'cita_profesor' debe ser una subcadena EXACTA y literal del texto del profesor."
                         )
                     }
-                ]
+                ] if raw_output.strip() else messages
                 with factory(req_settings) as model:
                     retry_result = model.generate(messages_retry)
                 reqs_ok, sugs_ok = _procesar_candidatos(retry_result.get('content', ''))
@@ -406,6 +408,19 @@ def plan_queries(question, settings, generator_factory=OllamaGenerator, max_quer
     except Exception as exc:
         logger.warning('Fallo en plan_queries; se usa la consulta original: %s', exc)
         return [question]
+
+
+_PAR_PUNTUACION = re.compile(r'\{\s*"id"\s*:\s*(\d+)\s*,\s*"score"\s*:\s*([0-3])\s*\}')
+
+
+def puntuaciones_rescatadas(texto: str, permitidos: set) -> dict:
+    """Pares {"id": n, "score": s} completos de una respuesta de relevancia con JSON inválido."""
+    valores = {}
+    for ident, puntuacion in _PAR_PUNTUACION.findall(texto or ''):
+        ident = int(ident)
+        if ident in permitidos and ident not in valores:
+            valores[ident] = int(puntuacion)
+    return valores
 
 
 def rerank(question, candidates, settings, limit=6, progress=None, generator_factory=OllamaGenerator):
@@ -468,9 +483,21 @@ def rerank(question, candidates, settings, limit=6, progress=None, generator_fac
         valores = {}
         fallback = False
         try:
-            payload = json.loads(model.generate(messages(batch))['content'])
+            contenido = model.generate(messages(batch))['content']
             if current_execution():
                 current_execution().check()
+            try:
+                payload = json.loads(contenido)
+            except ValueError:
+                # JSON cortado o con un fallo de sintaxis: se aprovechan los pares completos.
+                rescatadas = puntuaciones_rescatadas(contenido, {item['id'] for item in batch})
+                if not rescatadas:
+                    raise
+                logger.warning('Lote %s de relevancia con JSON inválido; se aprovechan %s de %s puntuaciones.',
+                               number, len(rescatadas), len(batch))
+                payload = {'scores': [{'id': i, 'score': s} for i, s in rescatadas.items()]
+                           + [{'id': item['id'], 'score': 2} for item in batch if item['id'] not in rescatadas]}
+                fallback = len(rescatadas) < len(batch)
             data = payload.get('scores') if isinstance(payload, dict) else None
             if data is None and isinstance(payload, dict) and payload and all(str(key).isdigit() for key in payload):
                 data = [{'id': int(key), 'score': value} for key, value in payload.items()]
