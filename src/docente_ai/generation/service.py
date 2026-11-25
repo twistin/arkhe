@@ -62,6 +62,10 @@ def record_prompt(db, run_id, bundle, model, digest):
 
 
 def finish(db, run_id, *, status, result=None, raw=None, metrics=None, error=None, evidence=None, request=None):
+    execution = current_execution()
+    if execution is not None and getattr(execution, 'usar_reserva', False) and metrics is not None:
+        # Alguna etapa (búsqueda, generación o revisión) continuó con el proveedor de reserva.
+        metrics['reserva_usada'] = True
     with closing(connect(db)) as connection, connection:
         connection.row_factory = sqlite3.Row
         connection.execute('BEGIN IMMEDIATE')

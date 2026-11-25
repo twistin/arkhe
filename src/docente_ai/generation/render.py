@@ -4,6 +4,7 @@ import html
 import re
 from typing import Any
 
+from docente_ai.llm.presets import PRESETS
 from docente_ai.rag.service import NO_EVIDENCE, citation
 from docente_ai.teaching.terms import normalize_author_display, normalize_authors_display
 
@@ -87,6 +88,35 @@ def claim_synthesis_label(claim: dict, by_id: dict) -> str:
     if has_unclassified:
         return 'Origen documental pendiente de clasificar'
     return 'Contenido sin respaldo bibliográfico'
+
+
+def generado_con(metrics: dict | None) -> dict | None:
+    """Proveedor y modelo con que se generó el resultado, y si intervino el proveedor de reserva."""
+    metrics = metrics or {}
+    proveedor = metrics.get('provider')
+    if not isinstance(proveedor, str) or not proveedor:
+        return None
+    reserva = bool(metrics.get('reserva') or metrics.get('reserva_usada'))
+    principal = metrics.get('proveedor_principal')
+    return {
+        'provider': proveedor,
+        'name': PRESETS.get(proveedor, {}).get('name', proveedor),
+        'model': metrics.get('model') or '',
+        'reserva': reserva,
+        'principal': (PRESETS.get(principal, {}).get('name', principal) if isinstance(principal, str) and principal
+                      else None),
+    }
+
+
+def nota_reserva(run: dict) -> str:
+    """Frase para el documento cuando alguna etapa continuó con el proveedor de reserva."""
+    info = generado_con(run.get('metrics'))
+    if not info or not info['reserva']:
+        return ''
+    if info['principal'] and info['principal'] != info['name']:
+        return (f"Generado con {plain(info['name'])} ({plain(info['model'])}), proveedor de reserva: "
+                f"{plain(info['principal'])} no respondía.")
+    return 'Parte de la consulta se completó con el proveedor de reserva porque el principal no respondía.'
 
 
 def formato_anos(inicio, fin=None) -> str:
@@ -1762,6 +1792,8 @@ def render_general(run: dict) -> str:
         if has_pending_ia:
             disclaimer += '\n\nAviso: la propuesta utiliza fuentes pendientes de confirmar su origen (posible texto generado por IA).'
         lines += ['**Borrador generado por IA, pendiente de revisión del profesor.**', '', disclaimer, '']
+    if nota_reserva(run):
+        lines += [nota_reserva(run), '']
 
     for index, claim in enumerate(claims, 1):
         label = claim_synthesis_label(claim, by_id)
@@ -1873,6 +1905,8 @@ def render_pedagogy(run: dict) -> str:
         review_text = f'**Borrador generado por IA, pendiente de revisión del profesor.**\n\n{disclaimer}'
 
     lines += ['---', '', '# PARTE 1 · GUÍA DOCENTE (Para el Profesor)', '', review_text, '']
+    if nota_reserva(run):
+        lines += [nota_reserva(run), '']
 
     # --- TABLA DE COBERTURA DE REQUISITOS DEL PROFESOR ---
     requirements = context.get('requirements') or (run.get('request') or {}).get('requirements') or []

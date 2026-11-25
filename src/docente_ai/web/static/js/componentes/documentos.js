@@ -112,6 +112,19 @@ export function renderAffectedActivities(activities) {
   ].join('');
 }
 
+// Aviso visible cuando alguna etapa continuó con el proveedor de reserva.
+export function insigniaReserva(run) {
+  const info = run.generado_con;
+  if (!info?.reserva) return '';
+  const detalle = info.principal && info.principal !== info.name ?
+    `${info.principal} no respondía; se generó con ${info.name} (${info.model}).` :
+    'Parte de la consulta se completó con el proveedor de reserva.';
+  return [
+    `<span class="result-meta-pill reserva-pill" title="${e(detalle)}">`,
+    `Generada con ${e(info.name)} · reserva</span>`
+  ].join('');
+}
+
 export function resultHTML(run) {
   const isPedagogy = !!run.request.pedagogy;
   const review = run.review;
@@ -192,7 +205,7 @@ export function resultHTML(run) {
     `<section class="panel result result-document"><header class="result-cover"><div `,
     `class="result-cover-copy"><div class="result-kicker">`,
     `${subjectBadgeHTML}`,
-    `${reviewBadge}${
+    `${reviewBadge}${insigniaReserva(run)}${
       groupAndLevel ? `<span class="result-meta-pill">${e(groupAndLevel)}</span>` : ''
     }`,
     `${

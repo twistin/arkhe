@@ -30,12 +30,41 @@ export async function ensureRemoteConsent(mode = 'ask') {
   }
 }
 
+// La reserva tiene su propio consentimiento: es otro destino y otra residencia de datos.
+export async function confirmarReserva() {
+  const info = store.state.provider_info || {};
+  const reserva = info.reserva;
+  if (!reserva || reserva.remote_confirmed) return Boolean(reserva);
+  try {
+    const aceptado = await confirmar({titulo: 'Autorizar proveedor de reserva', accion: 'Autorizar reserva',
+      mensaje: [
+        `Solo si ${info.name} sigue saturado tras sus reintentos, la consulta continuará en `,
+        `${reserva.name} (${reserva.data_residency}) en ${reserva.base_url} con el modelo ${reserva.model}. `,
+        `Se enviaría lo mismo que al principal: pregunta y fragmentos recuperados con su referencia `,
+        `bibliográfica y, en propuestas, nivel, idioma, duración, criterios y unidad. Nunca documentos `,
+        `completos, registros del diario ni feedback de sesiones. ¿Autorizas este destino de reserva?`
+      ].join('')});
+    if (!aceptado) return false;
+    await api('/provider/confirm', {confirmed: true, consent_scope: reserva.consent_scope, target: 'reserva'});
+    await refresh(false);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Acciones y formularios de este módulo; delegación central en main.js.
 async function accionConfirmProvider() {
   await ensureRemoteConsent();
   await refresh();
 }
 
+async function accionConfirmFallback() {
+  await confirmarReserva();
+  await refresh();
+}
+
 export const actions = {
   'confirm-provider': accionConfirmProvider,
+  'confirm-fallback': accionConfirmFallback,
 };

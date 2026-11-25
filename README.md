@@ -1296,6 +1296,22 @@ cancelar y el progreso muestra «reintento 1 de 2». Ante tiempo agotado o error
 de conexión se permite un único reintento. Tras recibir texto no se repite la
 petición ni se guarda un resultado parcial como válido.
 
+### Proveedor de reserva
+
+En Ajustes → Motor de IA, el bloque «Proveedor de reserva» permite elegir un
+segundo proveedor remoto (DeepSeek, Mistral o Gemini), su modelo y su clave, que
+se guarda en el Llavero. Si el principal sigue saturado o sin responder después de
+sus reintentos, Arkhé continúa la misma consulta con la reserva, y las etapas
+siguientes de esa consulta empiezan ya por ella. El cambio solo ocurre antes de
+recibir texto, así que nunca se mezclan respuestas de dos proveedores. No hay cambio
+ante errores de clave o de parámetros (401, 403, otros 4xx): esos se corrigen en
+Ajustes. La reserva necesita su propia autorización («Autorizar envío a la
+reserva»), porque es otro destino con otra residencia de datos (DeepSeek, fuera de
+la UE); sin esa autorización, o sin clave, la reserva no se usa. Con generación
+local no hay reserva. Cuando interviene, el progreso lo anuncia, la portada de la
+propuesta muestra «Generada con DeepSeek · reserva» y el Markdown exportado lo
+indica bajo el aviso de borrador.
+
 ### Navegación en móvil
 
 En pantallas de hasta 650 px, Arkhé muestra una barra superior de hasta 64 px con

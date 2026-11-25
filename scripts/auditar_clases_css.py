@@ -15,6 +15,7 @@ GANCHOS = {
     'model-form': 'Selector de formulario para serialización.',
     'remote-only': 'Visibilidad condicional controlada por el proveedor.',
     'custom-only': 'Visibilidad condicional controlada por selección.',
+    'fallback-only': 'Visibilidad condicional según haya proveedor de reserva elegido.',
     'student-button': 'Identificación de acción; hereda button primary.',
     'presentation-button': 'Identificación de acción; hereda button secondary.',
     'play-score-btn': 'Selector de reproducción; hereda button.',

@@ -33,6 +33,8 @@ class LiveExecution:
         self.aborters = set()
         self.finished = False
         self.run_id = None
+        # Se activa cuando el proveedor principal se ha agotado y la consulta continúa con la reserva.
+        self.usar_reserva = False
 
     @contextmanager
     def activate(self):

@@ -18,6 +18,10 @@ from docente_ai.llm.presets import PRESETS, RESIDENCY_LABELS
 from docente_ai.generation.errors import NonRecoverableGenerationError
 
 
+# Presets remotos que pueden servir de reserva (el personalizado no: su destino no está declarado).
+PROVEEDORES_RESERVA = ('deepseek', 'mistral', 'gemini')
+
+
 class ConsentRequiredError(NonRecoverableGenerationError):
     error_type = 'consent_required'
 
@@ -43,6 +47,11 @@ class GenerationSettings:
     enable_review: bool = False
     review_repair_min_score: int = 2
     review_repair_total_score: int = 15
+    # Proveedor de reserva: se usa solo si el principal sigue saturado tras sus reintentos
+    # y el profesor ha confirmado expresamente el envío a ese destino (fallback_consent).
+    fallback_provider: str = ''
+    fallback_model: str = ''
+    fallback_consent: str = ''
 
     def __post_init__(self):
         if self.provider not in PRESETS:
@@ -97,6 +106,18 @@ class GenerationSettings:
             raise ValueError('review_repair_min_score debe ser un entero entre 0 y 3.')
         if type(self.review_repair_total_score) is not int or not 0 <= self.review_repair_total_score <= 18:
             raise ValueError('review_repair_total_score debe ser un entero entre 0 y 18.')
+        for key in ('fallback_provider', 'fallback_model', 'fallback_consent'):
+            if not isinstance(getattr(self, key), str):
+                raise ValueError(f'{key} debe ser texto.')
+        if self.fallback_provider:
+            if self.fallback_provider not in PROVEEDORES_RESERVA:
+                raise ValueError('El proveedor de reserva debe ser ' + ', '.join(PROVEEDORES_RESERVA) + '.')
+            if not self.fallback_model.strip():
+                raise ValueError('Indica el modelo del proveedor de reserva.')
+            if (self.fallback_provider, self.fallback_model) == (self.provider, self.model):
+                raise ValueError('La reserva debe ser un proveedor o un modelo distinto del principal.')
+        elif self.fallback_model or self.fallback_consent:
+            raise ValueError('Elige primero el proveedor de reserva.')
 
     @property
     def is_remote(self):
@@ -125,6 +146,18 @@ class GenerationSettings:
     @property
     def input_budget(self):
         return self.num_ctx - self.max_output_tokens - self.context_margin
+
+    @property
+    def reserva(self):
+        """Ajustes del proveedor de reserva, o None si no hay. Hereda tiempos y presupuesto del principal."""
+        if not self.fallback_provider:
+            return None
+        return GenerationSettings(
+            model=self.fallback_model, provider=self.fallback_provider, remote_consent=self.fallback_consent,
+            timeout_seconds=self.timeout_seconds, temperature=self.temperature,
+            num_ctx=min(max(self.num_ctx, 2048), 131072), max_output_tokens=self.max_output_tokens,
+            context_margin=self.context_margin, rerank_parallelism=self.rerank_parallelism,
+        )
 
 
 def load_settings(path: Path) -> GenerationSettings:

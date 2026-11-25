@@ -30,6 +30,10 @@ class ProveedorSaturado(NetworkError):
         self.retry_after = retry_after
 
 
+class _CambioAReserva(Exception):
+    """Señal interna: el generador ya ha pasado al proveedor de reserva y hay que rehacer la petición."""
+
+
 def segundos_retry_after(headers) -> float | None:
     """Interpreta Retry-After en segundos o como fecha HTTP."""
     valor = (headers.get('retry-after') or '').strip() if headers is not None else ''
@@ -212,11 +216,44 @@ class OpenAICompatibleGenerator:
 
     def __init__(self, settings):
         self.settings = settings
+        self.principal = settings
+        self.reserva_usada = False
         self.client = None
         self.transport_retries = 0
         self.supports_streaming = PRESETS[settings.provider]['streaming']
 
     def __enter__(self):
+        # Si en esta misma consulta ya se pasó a la reserva, las etapas siguientes empiezan por ella.
+        if getattr(current_execution(), 'usar_reserva', False) and self._reserva_lista():
+            self._fijar_reserva(avisar=False)
+        else:
+            self._abrir_cliente()
+        return self
+
+    def _reserva_lista(self) -> bool:
+        reserva = getattr(self.principal, 'reserva', None)
+        return (reserva is not None and not self.reserva_usada and reserva.remote_confirmed
+                and bool(get_secret(reserva.secret_name)))
+
+    def _fijar_reserva(self, avisar: bool = True) -> None:
+        nombre_principal = self._nombre_proveedor()
+        if self.client is not None:
+            self.client.close()
+            self.client = None
+        self.settings = self.principal.reserva
+        self.reserva_usada = True
+        self.supports_streaming = PRESETS[self.settings.provider]['streaming']
+        self._abrir_cliente()
+        execution = current_execution()
+        if execution is not None:
+            execution.usar_reserva = True
+        if avisar:
+            mensaje = (f'{nombre_principal} sigue sin responder; continúo con {self._nombre_proveedor()} '
+                       f'({self.settings.model}), el proveedor de reserva.')
+            logger.warning(mensaje)
+            emit_live('stage', message=mensaje)
+
+    def _abrir_cliente(self):
         self.settings.require_consent()
         api_key = get_secret(self.settings.secret_name)
         if not api_key:
@@ -231,7 +268,6 @@ class OpenAICompatibleGenerator:
             },
             timeout=float(self.settings.timeout_seconds),
         )
-        return self
 
     def __exit__(self, *_):
         if self.client is not None:
@@ -324,6 +360,9 @@ class OpenAICompatibleGenerator:
                         self._avisar_reintento(resp.status_code, saturado_intentos, espera)
                         esperar_cancelable(espera)
                         continue
+                    if self._reserva_lista():
+                        self._fijar_reserva()
+                        raise _CambioAReserva()
                     raise NetworkError(mensaje_saturado(self._nombre_proveedor(), resp.status_code,
                                                         saturado_intentos + 1, retry_after))
                 if resp.status_code == 400 and self.settings.provider == 'gemini':
@@ -349,6 +388,9 @@ class OpenAICompatibleGenerator:
                     self.transport_retries += 1
                     time.sleep(0.5)
                     continue
+                if self._reserva_lista():
+                    self._fijar_reserva()
+                    raise _CambioAReserva() from None
                 raise NetworkError('El proveedor agotó el tiempo de espera tras un reintento.') from None
             except httpx.HTTPStatusError as exc:
                 raise self._http_error(exc.response) from None
@@ -404,7 +446,11 @@ class OpenAICompatibleGenerator:
         return body
 
     def generate(self, messages):
-        return self._validate(self._request('POST', 'chat/completions', self._payload(messages)))
+        try:
+            return self._validate(self._request('POST', 'chat/completions', self._payload(messages)))
+        except _CambioAReserva:
+            # La carga útil depende del proveedor (modelo, formato): se reconstruye para la reserva.
+            return self.generate(messages)
 
     def _metrics(self, usage) -> dict:
         usage = usage if isinstance(usage, dict) else {}
@@ -414,9 +460,21 @@ class OpenAICompatibleGenerator:
             'provider': self.settings.provider,
             'model': self.settings.model,
             'transport_retries': self.transport_retries,
+            'reserva': self.reserva_usada,
+            **({'proveedor_principal': self.principal.provider, 'modelo_principal': self.principal.model}
+               if self.reserva_usada else {}),
         }
 
     def generate_stream(self, messages, on_chunk):
+        try:
+            return self._generate_stream_una_vez(messages, on_chunk)
+        except _CambioAReserva:
+            # Solo se cambia antes de recibir texto: no se mezclan salidas de dos proveedores.
+            if self.supports_streaming:
+                return self.generate_stream(messages, on_chunk)
+            return self.generate(messages)
+
+    def _generate_stream_una_vez(self, messages, on_chunk):
         if self.client is None:
             raise ProviderError('Generador remoto no inicializado.')
         body = self._payload(messages)
@@ -548,6 +606,9 @@ class OpenAICompatibleGenerator:
                         self._avisar_reintento(exc.status, saturado_intentos, espera)
                         esperar_cancelable(espera)
                         continue
+                    if self._reserva_lista():
+                        self._fijar_reserva()
+                        raise _CambioAReserva() from exc
                     raise NetworkError(mensaje_saturado(self._nombre_proveedor(), exc.status,
                                                         saturado_intentos + 1, exc.retry_after)) from exc
                 if network_attempts == 0 and not chunks:
@@ -558,6 +619,9 @@ class OpenAICompatibleGenerator:
                         if execution.cancelled.wait(0.5): execution.check()
                     else: time.sleep(0.5)
                     continue
+                if not chunks and self._reserva_lista():
+                    self._fijar_reserva()
+                    raise _CambioAReserva() from exc
                 if isinstance(exc, httpx.TimeoutException):
                     detail = 'El proveedor agotó el tiempo de espera durante la generación.'
                 elif isinstance(exc, NetworkError):

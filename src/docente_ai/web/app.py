@@ -398,7 +398,8 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
         out = {k: result.get(k) for k in ('id', 'status', 'created_at', 'request', 'result', 'evidence', 'warnings', 'error', 'review', 'display_title', 'original_topic')}
         out['ficha'] = ficha_data
         out['ficha_ejemplos'] = result.get('ficha_ejemplos') or []
-        from docente_ai.generation.render import enriquecer_run_respaldo_bibliografico
+        from docente_ai.generation.render import enriquecer_run_respaldo_bibliografico, generado_con
+        out['generado_con'] = generado_con(result.get('metrics'))
         out = enriquecer_run_respaldo_bibliografico(out)
         return JSONResponse(out)
 

@@ -8,3 +8,7 @@
 .setting-row > span { min-width: 0; overflow-wrap: anywhere; }
 .setting-row small { display: block; margin-top: var(--espacio-2); color: var(--muted); }
 @media (max-width: 650px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Bloque del proveedor de reserva dentro del formulario del motor de IA. */
+.reserva-proveedor { border: var(--borde) solid var(--line); border-radius: 10px; padding: var(--espacio-3); margin-block: var(--espacio-3); }
+.reserva-proveedor legend { font-weight: 600; padding-inline: 6px; }

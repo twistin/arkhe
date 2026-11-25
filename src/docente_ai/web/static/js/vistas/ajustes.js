@@ -118,7 +118,8 @@ export function providerSettingsPanel() {
         ].map(([key, label]) => option(key, label, selectedFmt)).join('')
       }`
     ].join(''),
-    `</select></div><div class="field"><label class="label" for="model-embeddings">`,
+    `</select></div>${panelReserva(info, presets)}`,
+    `<div class="field"><label class="label" for="model-embeddings">`,
     `Embeddings (Ollama local)</label><input name="embeddings" id="model-embeddings" value="`,
     `${e(store.modelStatus?.embeddings||'bge-m3')}`,
     `" required></div><div class="form-error" role="alert"></div><button `,
@@ -139,6 +140,39 @@ export function providerSettingsPanel() {
       }`
     ].join(''),
     `</section>`
+  ].join('');
+}
+
+// Proveedor de reserva: solo entra si el principal sigue saturado tras sus reintentos.
+export function panelReserva(info, presets) {
+  const reserva = info.reserva || null,
+    elegido = reserva?.provider || '',
+    candidatos = store.state.proveedores_reserva || [],
+    modelos = elegido ? Object.keys(presets[elegido]?.models || {}) : [],
+    estadoClave = reserva?.api_key_configured ? 'Clave de reserva configurada.' : 'Clave de reserva pendiente.',
+    estadoEnvio = reserva?.remote_confirmed ?
+      `Envío a ${reserva.name} (${reserva.data_residency}) autorizado.` :
+      'Falta autorizar el envío a este destino; sin autorización la reserva no se usa.';
+  return [
+    `<fieldset class="reserva-proveedor remote-only" ${!info.is_remote ? 'hidden' : ''}>`,
+    `<legend>Proveedor de reserva</legend><p class="field-note">Si el proveedor principal sigue `,
+    `saturado tras sus reintentos, Arkhé continúa la consulta con este y la propuesta lo indica.</p>`,
+    `<div class="field"><label class="label" for="fallback-provider">Reserva</label>`,
+    `<select name="fallback_provider" id="fallback-provider">${option('', 'Sin reserva', elegido)}`,
+    `${candidatos.map(clave => option(clave, presets[clave]?.name || clave, elegido)).join('')}</select></div>`,
+    `<div class="field fallback-only" ${!elegido ? 'hidden' : ''}><label class="label" `,
+    `for="fallback-model">Modelo de reserva</label><input id="fallback-model" name="fallback_model" `,
+    `value="${e(reserva?.model || '')}" list="fallback-models"><datalist id="fallback-models">`,
+    `${modelos.map(m => `<option value="${e(m)}">`).join('')}</datalist>`,
+    `<label class="label" for="fallback-apikey">Clave del proveedor de reserva</label>`,
+    `<input id="fallback-apikey" name="fallback_api_key" type="password" autocomplete="off" value="">`,
+    `<p class="field-note">${e(estadoClave)} Se guarda en el Llavero; deja vacío para conservarla.</p>`,
+    `${reserva ? `<p class="field-note">${e(estadoEnvio)}</p>` : ''}`,
+    `${reserva && !reserva.remote_confirmed ? [
+      `<button type="button" class="button ghost small" data-action="confirm-fallback">`,
+      `Autorizar envío a la reserva</button>`
+    ].join('') : ''}`,
+    `</div></fieldset>`
   ].join('');
 }
 
@@ -309,6 +343,7 @@ async function formularioModels({form, data}) {
     generation
   });
   if (form.elements.api_key) form.elements.api_key.value = '';
+  if (form.elements.fallback_api_key) form.elements.fallback_api_key.value = '';
   await refresh();
   await checkStatus();
   toast('Configuración de motor actualizada.');
@@ -350,7 +385,20 @@ export const events = {
       form.querySelectorAll('.custom-only').forEach(el => el.hidden = event.target.value !== 'custom');
       form.querySelectorAll('.remote-only').forEach(el => el.hidden = !isDS);
       form.querySelectorAll('.ollama-only').forEach(el => el.hidden = isDS);
-
+      // La reserva no puede coincidir con el principal: si coincide, se quita.
+      if (form.elements.fallback_provider?.value === event.target.value) {
+        form.elements.fallback_provider.value = '';
+        form.querySelectorAll('.fallback-only').forEach(el => el.hidden = true);
+      }
+    },
+    '#fallback-provider': event => {
+      const form = event.target.closest('form');
+      const preset = store.state.provider_presets[event.target.value];
+      const models = Object.keys(preset?.models || {});
+      form.elements.fallback_model.value = models[0] || '';
+      const datalist = form.querySelector('#fallback-models');
+      if (datalist) datalist.innerHTML = models.map(m => `<option value="${e(m)}">`).join('');
+      form.querySelectorAll('.fallback-only').forEach(el => el.hidden = !event.target.value);
     },
   },
 };

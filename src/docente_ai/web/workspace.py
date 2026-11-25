@@ -31,7 +31,7 @@ from docente_ai.generation.service import (
     ask, cleanup_stale_runs as _cleanup_stale_runs, edit_run as _edit_run,
     get_run as _get_run, list_runs, run_stats, review_run as _review_run,
 )
-from docente_ai.generation.settings import load_settings as generation_settings
+from docente_ai.generation.settings import load_settings as generation_settings, PROVEEDORES_RESERVA
 from docente_ai.secrets import set_secret, delete_secret, secret_configured
 from docente_ai.llm.presets import PRESETS
 from docente_ai.library.service import import_document, list_documents, show_document, authorize_document, update_document, read_connection
@@ -503,6 +503,7 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                 'generation_provider': gen_provider, 'generation_model': gen_model,
                 'api_key_configured': secret_configured(gen_cfg.secret_name) if gen_provider in PRESETS and provider_info['is_remote'] else False,
                 'provider_info': provider_info, 'pedagogy_provider_info': pedagogy_info, 'provider_presets': PRESETS,
+                'proveedores_reserva': list(PROVEEDORES_RESERVA),
                 'music_capabilities': self.music_capabilities(),
                 'limites': {'partitura_bytes': limite_partitura_bytes()},
                 'run_stats': run_stats(self.db, 100)}
@@ -949,12 +950,26 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                 'indicator': settings.indicator, 'is_remote': settings.is_remote,
                 'data_residency': settings.data_residency, 'base_url': settings.base_url,
                 'response_format': settings.response_format, 'model': settings.model,
-                'remote_confirmed': settings.remote_confirmed, 'consent_scope': settings.consent_scope}
+                'remote_confirmed': settings.remote_confirmed, 'consent_scope': settings.consent_scope,
+                'reserva': self.reserva_info(settings)}
+
+    def reserva_info(self, settings):
+        """Describe el proveedor de reserva configurado (o None) con su destino y su consentimiento."""
+        reserva = settings.reserva if settings.is_remote else None
+        if reserva is None:
+            return None
+        return {'name': PRESETS[reserva.provider]['name'], 'provider': reserva.provider, 'model': reserva.model,
+                'indicator': reserva.indicator, 'data_residency': reserva.data_residency,
+                'response_format': reserva.response_format, 'base_url': reserva.base_url,
+                'remote_confirmed': reserva.remote_confirmed, 'consent_scope': reserva.consent_scope,
+                'api_key_configured': secret_configured(reserva.secret_name)}
 
     def confirm_provider(self, data):
         with self.lock:
             configs = {name: generation_settings(self.root / 'config' / name) for name in ('generation.yaml', 'pedagogy.yaml')}
             current = configs['pedagogy.yaml' if data.get('mode') == 'pedagogy' else 'generation.yaml']
+            if data.get('target') == 'reserva':
+                return self._confirmar_reserva(configs, current, data)
             if data.get('consent_scope') != current.consent_scope or data.get('confirmed') is not True:
                 raise ValueError('La confirmación debe ser explícita y corresponder al proveedor actual.')
             if not current.is_remote:
@@ -969,6 +984,27 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                     finally:
                         temporary.unlink(missing_ok=True)
         return {'ok': True}
+
+    def _confirmar_reserva(self, configs, current, data):
+        reserva = current.reserva if current.is_remote else None
+        if reserva is None:
+            raise ValueError('No hay proveedor de reserva configurado.')
+        if data.get('consent_scope') != reserva.consent_scope or data.get('confirmed') is not True:
+            raise ValueError('La confirmación debe ser explícita y corresponder al proveedor de reserva actual.')
+        for name, settings in configs.items():
+            if settings.reserva is not None and settings.reserva.consent_scope == reserva.consent_scope:
+                self._escribir_generacion(name, replace(settings, fallback_consent=reserva.consent_scope))
+        return {'ok': True}
+
+    def _escribir_generacion(self, name, settings):
+        path = self.root / 'config' / name
+        temporary = path.with_name('.' + name + '.' + uuid4().hex)
+        try:
+            temporary.write_text(yaml.safe_dump({'schema_version': 1, 'generation': asdict(settings)},
+                                                allow_unicode=True, sort_keys=False))
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def delete_api_key(self):
         with self.lock:
@@ -998,6 +1034,18 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
             changes = {'provider': provider, 'model': gen_model, 'base_url': data.get('base_url', '') if provider == 'custom' else '',
                        'data_residency': '', 'response_format': data.get('response_format', ''),
                        'num_ctx': 65536 if es_remoto else 6144}
+            # Reserva: solo con un principal remoto; con generación local nada sale del equipo.
+            fallback_provider = data.get('fallback_provider', gen_current.fallback_provider)
+            fallback_model = data.get('fallback_model', gen_current.fallback_model) if fallback_provider else ''
+            if not isinstance(fallback_provider, str) or not isinstance(fallback_model, str):
+                raise ValueError('El proveedor y el modelo de reserva deben ser texto.')
+            if not es_remoto:
+                fallback_provider = fallback_model = ''
+            changes.update(fallback_provider=fallback_provider, fallback_model=fallback_model.strip(),
+                           fallback_consent=gen_current.fallback_consent if fallback_provider else '')
+            fallback_api_key = data.get('fallback_api_key', '')
+            if not isinstance(fallback_api_key, str):
+                raise ValueError('La clave de reserva debe ser texto.')
             generation = replace(
                 gen_current,
                 **changes,
@@ -1021,6 +1069,10 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                 if not generation.is_remote:
                     raise ValueError('Las claves solo se guardan para proveedores remotos.')
                 set_secret(generation.secret_name, api_key)
+            if fallback_api_key.strip():
+                if generation.reserva is None:
+                    raise ValueError('Elige el proveedor de reserva antes de guardar su clave.')
+                set_secret(generation.reserva.secret_name, fallback_api_key)
             files = {'generation.yaml': {'schema_version': 1, 'generation': asdict(generation)},
                      'pedagogy.yaml': {'schema_version': 1, 'generation': asdict(pedagogy)},
                      'rag.yaml': {'schema_version': 1, 'embeddings': asdict(rag)}}

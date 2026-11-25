@@ -670,6 +670,32 @@ como máximo nueve peticiones para tres intentos, sin contar las llamadas separa
 recuperación. `transport_retries` registra las repeticiones
 HTTP realizadas por el cliente generativo.
 
+Proveedor de reserva. `GenerationSettings` admite `fallback_provider` (uno de
+`PROVEEDORES_RESERVA`: deepseek, mistral, gemini; el personalizado no, porque su
+destino no está declarado), `fallback_model` y `fallback_consent`. La propiedad
+`reserva` construye unos ajustes completos para ese destino, que heredan timeout,
+temperatura, contexto y límite de salida del principal; su `consent_scope` se
+calcula como el de cualquier destino, de modo que el consentimiento del principal
+no lo cubre. `OpenAICompatibleGenerator` guarda el principal y, cuando agota los
+reintentos por 429/5xx o el reintento por timeout, comprueba `_reserva_lista()`
+(reserva configurada, consentida, con clave y aún no usada); si lo está,
+`_fijar_reserva()` cierra el cliente, abre otro hacia la reserva, emite `stage`,
+marca `LiveExecution.usar_reserva` y lanza la señal interna `_CambioAReserva`, que
+`generate` y `generate_stream` capturan para reconstruir la carga útil y repetir la
+petición. En streaming solo se cambia si no se ha recibido ningún fragmento. Los
+generadores creados después en la misma ejecución (búsqueda, generación, revisión)
+empiezan por la reserva. Nunca se cambia por 401, 403 u otros 4xx, ni se encadena
+una segunda reserva. Las métricas añaden `reserva` y, si se usó,
+`proveedor_principal`/`modelo_principal`; `finish()` añade `reserva_usada` cuando
+cualquier etapa la usó. `render.generado_con()` resume esas métricas para la ruta
+`/api/runs/{id}` (campo `generado_con`, insignia en la portada) y `nota_reserva()`
+añade la frase correspondiente al Markdown. En la web, `save_models` acepta
+`fallback_provider`, `fallback_model` y `fallback_api_key` (guardada con
+`set_secret` en el nombre de secreto de la reserva); `confirm_provider` con
+`target: 'reserva'` valida el `consent_scope` de la reserva y escribe
+`fallback_consent` en generation.yaml y pedagogy.yaml; `provider_info` expone el
+bloque `reserva` y el estado `proveedores_reserva`.
+
 `docente-ai runs stats --limit N` y el bloque de Ajustes consultan las últimas N
 ejecuciones (1–10000, por defecto 100), con porcentajes sobre el total, tipos de
 fallo y borradores reparados. Los registros históricos sin clasificación permanecen

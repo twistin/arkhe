@@ -223,6 +223,8 @@ HTML_SEGURO = frozenset(
         "cuerpoVisualHTML",
         "avisoHito",
         "avisoFechasPendientes",
+        "panelReserva",
+        "insigniaReserva",
     }
 )
 
