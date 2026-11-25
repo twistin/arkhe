@@ -1310,7 +1310,9 @@ reserva»), porque es otro destino con otra residencia de datos (DeepSeek, fuera
 la UE); sin esa autorización, o sin clave, la reserva no se usa. Con generación
 local no hay reserva. Cuando interviene, el progreso lo anuncia, la portada de la
 propuesta muestra «Generada con DeepSeek · reserva» y el Markdown exportado lo
-indica bajo el aviso de borrador.
+indica bajo el aviso de borrador. Si una consulta falla por saturación sin pasar a
+la reserva, el mensaje dice por qué: no hay reserva configurada, falta autorizar su
+envío o falta su clave.
 
 Arkhé ya no envía a Gemini turnos vacíos al reparar una respuesta cortada, que
 este rechazaba con «400 INVALID_ARGUMENT», y el registro anota la forma de cada

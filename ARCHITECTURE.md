@@ -685,7 +685,8 @@ marca `LiveExecution.usar_reserva` y lanza la señal interna `_CambioAReserva`, 
 petición. En streaming solo se cambia si no se ha recibido ningún fragmento. Los
 generadores creados después en la misma ejecución (búsqueda, generación, revisión)
 empiezan por la reserva. Nunca se cambia por 401, 403 u otros 4xx, ni se encadena
-una segunda reserva. Las métricas añaden `reserva` y, si se usó,
+una segunda reserva. Si no se cambia, `_motivo_sin_reserva()` completa el mensaje del
+`NetworkError` con la causa (sin reserva, sin autorización o sin clave). Las métricas añaden `reserva` y, si se usó,
 `proveedor_principal`/`modelo_principal`; `finish()` añade `reserva_usada` cuando
 cualquier etapa la usó. `render.generado_con()` resume esas métricas para la ruta
 `/api/runs/{id}` (campo `generado_con`, insignia en la portada) y `nota_reserva()`

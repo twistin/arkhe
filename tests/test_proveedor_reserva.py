@@ -34,6 +34,7 @@ def red(monkeypatch):
     monkeypatch.setattr('docente_ai.llm.openai_compatible.time.sleep', pausas.append)
     monkeypatch.setattr(openai_compatible, 'esperar_cancelable', pausas.append)
     monkeypatch.setattr(openai_compatible, 'get_secret', lambda nombre: 'clave-de-prueba')
+    monkeypatch.setattr(openai_compatible, 'secret_configured', lambda nombre: True)
 
     def abrir(self):
         proveedor = self.settings.provider
@@ -115,19 +116,29 @@ def test_sin_consentimiento_de_la_reserva_no_cambia(red):
     respuestas['deepseek'] = [ok]
     gen = OpenAICompatibleGenerator(ajustes(confirmar=False))
     gen._abrir_cliente()
-    with pytest.raises(NetworkError, match='Gemini'):
+    with pytest.raises(NetworkError, match='Gemini') as error:
         gen.generate(mensajes())
     assert {p for p, _ in llamadas} == {'gemini'}
+    assert 'DeepSeek' in str(error.value) and 'Autorizar envío a la reserva' in str(error.value)
+
+
+def test_sin_reserva_el_error_sugiere_configurarla(red):
+    respuestas, _, _ = red
+    respuestas['gemini'] = [lambda: httpx.Response(503)]
+    gen = OpenAICompatibleGenerator(ajustes(reserva='', modelo_reserva=''))
+    gen._abrir_cliente()
+    with pytest.raises(NetworkError, match='configura un proveedor de reserva'):
+        gen.generate(mensajes())
 
 
 def test_sin_clave_de_la_reserva_no_cambia(red, monkeypatch):
     respuestas, llamadas, _ = red
-    monkeypatch.setattr(openai_compatible, 'get_secret', lambda nombre: None)
+    monkeypatch.setattr(openai_compatible, 'secret_configured', lambda nombre: False)
     respuestas['gemini'] = [lambda: httpx.Response(503)]
     respuestas['deepseek'] = [ok]
     gen = OpenAICompatibleGenerator(ajustes())
     gen._abrir_cliente()
-    with pytest.raises(NetworkError):
+    with pytest.raises(NetworkError, match='falta su clave'):
         gen.generate(mensajes())
     assert {p for p, _ in llamadas} == {'gemini'}
 

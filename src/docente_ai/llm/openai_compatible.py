@@ -9,7 +9,7 @@ from docente_ai.generation.live import (
 import httpx
 import time
 from copy import deepcopy
-from docente_ai.secrets import get_secret
+from docente_ai.secrets import get_secret, secret_configured
 from docente_ai.llm.presets import PRESETS
 from docente_ai.generation.errors import ProviderError, NetworkError, AuthorizationError, GenerationLengthError
 from docente_ai.generation.prompt import response_schema, compact
@@ -271,7 +271,23 @@ class OpenAICompatibleGenerator:
     def _reserva_lista(self) -> bool:
         reserva = getattr(self.principal, 'reserva', None)
         return (reserva is not None and not self.reserva_usada and reserva.remote_confirmed
-                and bool(get_secret(reserva.secret_name)))
+                and secret_configured(reserva.secret_name))
+
+    def _motivo_sin_reserva(self) -> str:
+        """Explica, al agotar los intentos, por qué no se ha pasado a la reserva."""
+        if self.reserva_usada:
+            return ''
+        reserva = getattr(self.principal, 'reserva', None)
+        if reserva is None:
+            return (' Para que Arkhé continúe solo en estos casos, configura un proveedor de reserva '
+                    'en Ajustes → Motor de IA.')
+        nombre = PRESETS[reserva.provider]['name']
+        if not reserva.remote_confirmed:
+            return (f' La reserva ({nombre}) no se ha usado porque falta autorizar su envío: '
+                    'Ajustes → Motor de IA → «Autorizar envío a la reserva».')
+        if not secret_configured(reserva.secret_name):
+            return f' La reserva ({nombre}) no se ha usado porque falta su clave en Ajustes → Motor de IA.'
+        return ''
 
     def _fijar_reserva(self, avisar: bool = True) -> None:
         nombre_principal = self._nombre_proveedor()
@@ -407,7 +423,8 @@ class OpenAICompatibleGenerator:
                         self._fijar_reserva()
                         raise _CambioAReserva()
                     raise NetworkError(mensaje_saturado(self._nombre_proveedor(), resp.status_code,
-                                                        saturado_intentos + 1, retry_after))
+                                                        saturado_intentos + 1, retry_after)
+                                       + self._motivo_sin_reserva())
                 if resp.status_code == 400 and self.settings.provider == 'gemini':
                     categoria, err = self._clasificar_http_error(resp, body)
                     if categoria == 'schema' and not schema_fallback_done and self._puede_degradar_esquema_gemini(body):
@@ -434,7 +451,8 @@ class OpenAICompatibleGenerator:
                 if self._reserva_lista():
                     self._fijar_reserva()
                     raise _CambioAReserva() from None
-                raise NetworkError('El proveedor agotó el tiempo de espera tras un reintento.') from None
+                raise NetworkError('El proveedor agotó el tiempo de espera tras un reintento.'
+                                   + self._motivo_sin_reserva()) from None
             except httpx.HTTPStatusError as exc:
                 raise self._http_error(exc.response) from None
             except (httpx.RequestError, OSError):
@@ -653,7 +671,8 @@ class OpenAICompatibleGenerator:
                         self._fijar_reserva()
                         raise _CambioAReserva() from exc
                     raise NetworkError(mensaje_saturado(self._nombre_proveedor(), exc.status,
-                                                        saturado_intentos + 1, exc.retry_after)) from exc
+                                                        saturado_intentos + 1, exc.retry_after)
+                                       + self._motivo_sin_reserva()) from exc
                 if network_attempts == 0 and not chunks:
                     network_attempts += 1
                     self.transport_retries += 1
