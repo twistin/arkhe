@@ -9,6 +9,7 @@ import time
 from docente_ai.generation.errors import RecoverableGenerationError, GenerationLengthError
 from docente_ai.generation.prompt import compact, response_schema
 from docente_ai.generation.validation import unique_object, fail, ResponseValidationError, EvidenceCardinalityError, QuoteResolutionError
+from docente_ai.generation.validation import ITEM_OPTIONAL_FIELDS, VISUAL_FIELDS
 
 
 def sanitize(content):
@@ -41,11 +42,13 @@ def sanitize(content):
         if isinstance(data.get('visualizations'), list):
             for i, visual in enumerate(data['visualizations']):
                 path = f'visualizations[{i}]'
-                clean(visual, {'type', 'title', 'items', 'caption', 'evidence'}, path)
+                # columns (cuadro comparativo) y start/end/lane/values (cronología, filas) son
+                # parte del contrato: el saneado solo retira lo que el validador no admite.
+                clean(visual, VISUAL_FIELDS | {'columns'}, path)
                 evidence(visual, path)
                 if isinstance(visual, dict) and isinstance(visual.get('items'), list):
                     for j, item in enumerate(visual['items']):
-                        clean(item, {'label', 'detail'}, f'{path}.items[{j}]')
+                        clean(item, {'label', 'detail'} | ITEM_OPTIONAL_FIELDS, f'{path}.items[{j}]')
     return (compact(data) if removed else content), removed
 
 

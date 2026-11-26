@@ -256,14 +256,37 @@ ITEM_OPTIONAL_FIELDS = {'start', 'end', 'lane', 'values'}
 TIMELINE_LANES = ('contexto', 'persona', 'obra', 'acontecimiento')
 
 
+def ano_entero(valor):
+    """Año como entero; admite cadenas numéricas ('1636', '-500') y flotantes sin decimales."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, float) and valor.is_integer():
+        return int(valor)
+    if isinstance(valor, str) and re.fullmatch(r'\s*-?\d{1,4}\s*', valor):
+        return int(valor)
+    return None
+
+
+def cronologia_con_anos(items) -> bool:
+    """Indica si todos los hitos traen un año inicial utilizable."""
+    return all(isinstance(item, dict) and ano_entero(item.get('start')) is not None
+               and -3500 <= ano_entero(item.get('start')) <= 2100 for item in items)
+
+
 def _validar_cronologia(items):
     """Cada hito necesita un año inicial entero; el final, si existe, no puede ser anterior."""
     for item in items:
-        inicio, fin = item.get('start'), item.get('end')
-        if isinstance(inicio, bool) or not isinstance(inicio, int) or not -3500 <= inicio <= 2100:
+        inicio, fin = ano_entero(item.get('start')), item.get('end')
+        if inicio is None or not -3500 <= inicio <= 2100:
             fail(f'El hito «{item["label"]}» necesita start: un año entero entre -3500 y 2100 (negativo para a. C.).')
-        if fin is not None and (isinstance(fin, bool) or not isinstance(fin, int) or not inicio <= fin <= 2100):
-            fail(f'El hito «{item["label"]}» tiene un end inválido: debe ser un año entero igual o posterior a start.')
+        item['start'] = inicio
+        if fin is not None:
+            fin = ano_entero(fin)
+            if fin is None or not inicio <= fin <= 2100:
+                fail(f'El hito «{item["label"]}» tiene un end inválido: debe ser un año entero igual o posterior a start.')
+            item['end'] = fin
         carril = item.get('lane', 'acontecimiento')
         if carril not in TIMELINE_LANES:
             raise InvalidEnumError('lane debe ser contexto, persona, obra o acontecimiento.')

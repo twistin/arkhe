@@ -8,7 +8,7 @@ import re
 from docente_ai.generation import prompt as grounded
 from docente_ai.generation.validation import (
     validate_response, unique_object, fail, JsonFormatError, ExtraFieldsError, ResponseValidationError,
-    check_no_musical_notation
+    check_no_musical_notation, cronologia_con_anos
 )
 from docente_ai.llm.generation import OllamaGenerator
 from docente_ai.storage import read_config
@@ -415,6 +415,19 @@ def validate(content, evidence, context, *, retry: bool = True):
             else:
                 student_summaries.append(None)
                 extras_secciones.append({})
+    if not retry and isinstance(data.get('visualizations'), list):
+        for visual in data['visualizations']:
+            if (isinstance(visual, dict) and visual.get('type') == 'timeline' and isinstance(visual.get('items'), list)
+                    and not cronologia_con_anos(visual['items'])):
+                # Sin años fiables no se dibuja un eje temporal; se conserva el orden y el texto.
+                visual['type'] = 'sequence'
+                for item in visual['items']:
+                    if isinstance(item, dict):
+                        for clave in ('start', 'end', 'lane'):
+                            item.pop(clave, None)
+                data.setdefault('warnings', []).append(
+                    f'La cronología «{visual.get("title", "")}» no traía años válidos para todos los hitos; '
+                    'se muestra como secuencia sin fechas.')
     grounding_payload = {k: data[k] for k in ('status', 'claims')}
     if 'visualizations' in data:
         grounding_payload['visualizations'] = data['visualizations']

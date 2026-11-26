@@ -301,6 +301,9 @@ Una fecha solo cuenta como documentada si una cita de la propuesta recoge el añ
 las demás aparecen atenuadas, con el aviso «fecha sin fuente en la biblioteca»; el material del alumnado, las
 diapositivas y su Markdown solo muestran las documentadas.
 
+Si el modelo no da un año utilizable para algún hito ni siquiera tras las reparaciones, la propuesta ya no
+falla por ello: esa cronología se muestra como una secuencia sin fechas, con un aviso.
+
 ### Importar una transcripción MusicXML
 
 «Importar MusicXML» admite archivos `.musicxml`, `.xml` y `.mxl` (MusicXML comprimido, una de las

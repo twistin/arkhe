@@ -69,7 +69,7 @@ def test_nulos_opcionales_se_eliminan_y_lane_por_defecto():
 
 @pytest.mark.parametrize('cambio, mensaje', [
     (lambda v: v['items'][0].pop('start'), 'necesita start'),
-    (lambda v: v['items'][0].update(start='1643'), 'necesita start'),
+    (lambda v: v['items'][0].update(start='hacia 1643'), 'necesita start'),
     (lambda v: v['items'][0].update(end=1600), 'end inválido'),
     (lambda v: v['items'][0].update(lane='reinado'), 'lane debe ser'),
 ])
@@ -131,3 +131,51 @@ def test_formato_anos():
     assert formato_anos(1643, 1715) == '1643–1715'
     assert formato_anos(-530) == '530 a. C.'
     assert formato_anos(1672, 1672) == '1672'
+
+
+def test_anos_como_texto_o_decimal_se_normalizan():
+    visual = cronologia()
+    visual['items'][0].update(start='1643', end=1715.0)
+    visual['items'][2]['start'] = ' 1733 '
+    hitos = validate_response(respuesta(visual), FUENTES)['visualizations'][0]['items']
+    assert (hitos[0]['start'], hitos[0]['end'], hitos[2]['start']) == (1643, 1715, 1733)
+
+
+def test_saneado_remoto_conserva_fechas_carriles_y_columnas():
+    """Con proveedores remotos se sanea la respuesta antes de validar; no debe borrar el contrato visual."""
+    from docente_ai.generation.repair import sanitize
+    linea, cuadro = cronologia(), comparativa()
+    linea['items'][0]['color'] = 'azul'
+    cuadro['estilo'] = 'compacto'
+    limpio, retirados = sanitize(respuesta(linea, cuadro))
+    datos = validate_response(limpio, FUENTES)
+    linea_ok, cuadro_ok = datos['visualizations']
+    assert linea_ok['items'][0]['start'] == 1643 and linea_ok['items'][0]['lane'] == 'contexto'
+    assert cuadro_ok['columns'] == ['Ópera italiana', 'Tragédie en musique']
+    assert cuadro_ok['items'][0]['values'] == ['Rápido y silábico', 'Declamado y medido']
+    assert sorted(retirados) == ['visualizations[0].items[0].color', 'visualizations[1].estilo']
+
+
+def test_ultimo_intento_cronologia_sin_anos_se_muestra_como_secuencia():
+    from docente_ai.agents.pedagogy import validate
+    from test_generation import TEXT
+    from test_pedagogy import proposal
+
+    contexto = {'duration_minutes': 30, 'topic': 'El pulso',
+                'requirements': [{'id': 'R1', 'description': 'Explicar el pulso.'}],
+                'unit': {'title': 'Ritmo', 'objectives': [], 'contents': [], 'criteria': []}}
+    propuesta = proposal()
+    propuesta['visualizations'] = [{
+        'type': 'timeline', 'title': 'Hitos del pulso', 'caption': 'Orden de los hitos.',
+        'evidence': [{'source_id': 'S1', 'quote': TEXT}],
+        'items': [{'label': 'Primer hito', 'detail': 'Sin año.', 'lane': 'obra'},
+                  {'label': 'Segundo hito', 'detail': 'Con año.', 'start': 1700}],
+    }]
+    fuentes = [{'source_id': 'S1', 'text': TEXT}]
+    with pytest.raises(ValueError, match='necesita start'):
+        validate(json.dumps(propuesta), fuentes, contexto, retry=True)
+    datos = validate(json.dumps(propuesta), fuentes, contexto, retry=False)
+    visual = datos['visualizations'][0]
+    assert visual['type'] == 'sequence'
+    assert all(set(item) == {'label', 'detail'} for item in visual['items'])
+    assert any('se muestra como secuencia' in aviso for aviso in datos.get('warnings', []))

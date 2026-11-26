@@ -1213,11 +1213,14 @@ petición sin resolver. La colección de madrigales de Monteverdi del corpus que
 
 - **`timeline`** (cronología de época): cada item lleva `start` (año entero; negativo, a. C.), `end` opcional y
   `lane` (`contexto` para reinados, periodos o instituciones; `persona`; `obra`; `acontecimiento`). Admite hasta 16
-  hitos. `validation._validar_cronologia` exige años enteros coherentes y asigna `acontecimiento` por defecto.
+  hitos. `validation._validar_cronologia` exige años enteros coherentes (`ano_entero` admite `'1636'` y `1636.0`) y
+  asigna `acontecimiento` por defecto. En el último intento (`retry=False`), `pedagogy.validate` convierte en
+  `sequence` una cronología con algún hito sin año válido (`cronologia_con_anos`) y lo anota en `warnings`.
 - **`comparison`** (cuadro comparativo): `columns` con 2-4 elementos que comparar y, en cada item, `values` con un
   texto por columna. `validation._validar_comparacion` comprueba la cardinalidad.
 
-Los campos opcionales solo se conservan en su tipo y los nulos se eliminan; los esquemas básicos no cambian. En el
+`repair.sanitize`, que se aplica a las respuestas de proveedores remotos antes de validar, admite `columns` en el
+esquema y `start`, `end`, `lane` y `values` en sus items. Los campos opcionales solo se conservan en su tipo y los nulos se eliminan; los esquemas básicos no cambian. En el
 esquema de respuesta del agente pedagógico son propiedades opcionales; el contrato de evidencias es el mismo de
 cualquier esquema. Las cronologías de épocas posteriores a la Edad Media ya no usan el componente determinista
 `linea_temporal`, reservado a los tratadistas antiguos y medievales.
