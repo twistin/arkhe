@@ -3,6 +3,8 @@ import {store, view, seccion, REDIRECCIONES} from './state.js';
 import {$, dialog, e, fail, icon, main, render} from './ui.js';
 import {checkStatus, monitor, refresh} from './componentes/trabajos.js';
 import * as vistaHoy from './vistas/hoy.js';
+import * as vistaClases from './vistas/clases.js';
+import * as sesiones from './componentes/sesiones.js';
 import * as biblioteca from './vistas/biblioteca.js';
 import * as diario from './vistas/diario.js';
 import * as ajustes from './vistas/ajustes.js';
@@ -26,6 +28,8 @@ import * as visuales from './componentes/visuales.js';
 
 const modules = [
   vistaHoy,
+  vistaClases,
+  sesiones,
   biblioteca,
   diario,
   ajustes,
@@ -63,10 +67,11 @@ function findHandler(map, name) {
   return handler;
 }
 const {library} = biblioteca, {assistant} = asistente, {proposals} = propuestas;
-const {diary} = diario, {settings} = ajustes, {hoy} = vistaHoy;
-const TITULOS = {hoy: 'Hoy', clases: 'Clases', propuestas: 'Propuestas', biblioteca: 'Biblioteca',
+const {historial} = diario, {settings} = ajustes, {hoy} = vistaHoy, {clases} = vistaClases;
+const TITULOS = {hoy: 'Hoy', clases: 'Clases', propuestas: 'Propuestas', historial: 'Historial',
+  biblioteca: 'Biblioteca',
   asistente: 'Preguntar a tus fuentes', ajustes: 'Ajustes'};
-const VISTAS_MIGRADAS = new Set(['hoy']);
+const VISTAS_MIGRADAS = new Set(['hoy', 'clases']);
 
 export function renderPage() {
   if (store.isClosed) {
@@ -93,7 +98,8 @@ export function renderPage() {
   main.className = 'content-enter' + (VISTAS_MIGRADAS.has(active) ? '' : ' lamina');
   main.innerHTML = ({
     hoy,
-    clases: diary,
+    clases,
+    historial,
     biblioteca: library,
     asistente: assistant,
     propuestas: proposals,

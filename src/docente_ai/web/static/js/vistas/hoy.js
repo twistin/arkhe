@@ -4,25 +4,7 @@
 import { store } from '../state.js';
 import { e, icon } from '../ui.js';
 import { panelEventosCentro } from '../componentes/eventos-centro.js';
-
-const formatoHora = new Intl.DateTimeFormat('es', {hour: '2-digit', minute: '2-digit'});
-const tramo = sesion => `${formatoHora.format(new Date(sesion.start))}–${formatoHora.format(new Date(sesion.end))}`;
-
-// Momento de la sesión respecto al reloj: ahora, próxima o hecha.
-export function momento(sesion, ahora = new Date()) {
-  const inicio = new Date(sesion.start), fin = new Date(sesion.end);
-  if (ahora >= inicio && ahora < fin) return 'ahora';
-  return ahora < inicio ? 'proxima' : 'hecha';
-}
-
-// Estado de la propuesta vinculada, con la revisión del profesor si existe.
-export function estadoPropuesta(sesion) {
-  if (!sesion.proposal) return {clave: 'sin-preparar', texto: 'Sin preparar'};
-  const run = store.state.runs.find(r => r.id === sesion.proposal.id);
-  if (run?.review_action === 'approved') return {clave: 'aprobada', texto: 'Aprobada'};
-  if (run?.review_action === 'rejected') return {clave: 'rechazada', texto: 'Rechazada'};
-  return {clave: 'borrador', texto: 'Borrador'};
-}
+import { estadoPropuesta, momento, tramo } from '../componentes/sesiones.js';
 
 // La agenda trae las sesiones del día; el planificador añade propuesta, registro y unidad.
 export function sesionesDeHoy() {

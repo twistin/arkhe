@@ -25,9 +25,9 @@ from test_pedagogy import proposal
 from test_ui_actions import registro, ROOT as JS_ROOT
 
 BASELINE = Path(__file__).parent / 'ui_baseline'
-VIEWS = ('hoy', 'clases', 'propuestas', 'biblioteca', 'asistente', 'ajustes')
+VIEWS = ('hoy', 'clases', 'propuestas', 'historial', 'biblioteca', 'asistente', 'ajustes')
 # Subvistas que iluminan otra entrada del carril.
-SECCION = {'propuestas': 'clases', 'asistente': 'biblioteca'}
+SECCION = {'propuestas': 'clases', 'historial': 'clases', 'asistente': 'biblioteca'}
 ORIGIN = 'http://127.0.0.1:8765'
 FIXED_TIME = datetime(2026, 9, 7, 10, 15, tzinfo=timezone.utc)
 
@@ -206,6 +206,12 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
                     assert caja['y'] > viewport['height'] / 2
             if view == 'clases':
                 assert page.locator('.planner-date-input').input_value() == '2026-09-07'
+                # La sesión de la semana se abre en el inspector con su acción principal.
+                tarjeta = page.locator('.clases-tarjeta').first
+                tarjeta.click()
+                assert tarjeta.get_attribute('aria-pressed') == 'true'
+                assert page.locator('.clases-inspector [data-prepare-session]').is_visible()
+                assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             capture(page, view)
         page.goto(ORIGIN + '/#diario')
         page.wait_for_function("() => location.hash === '#clases'")

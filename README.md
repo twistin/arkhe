@@ -1334,10 +1334,16 @@ aprobada, rechazada, sin anotar), siempre con texto además del color. El latera
 pendiente: sesiones de hoy sin anotar y sesiones de la semana sin preparar, y muestra el
 aviso de eventos del centro.
 
-El carril tiene cuatro destinos. **Clases** reúne el planificador semanal («Semana») y
-el listado de propuestas («Propuestas»); **Biblioteca** reúne las fuentes («Fuentes») y
+El carril tiene cuatro destinos. **Clases** reúne la semana («Semana»), el listado de
+propuestas («Propuestas») y los registros del diario («Historial»). En «Semana» cada día
+muestra sus sesiones con el estado (sin preparar, borrador, aprobada, anotada, sin anotar)
+y los eventos del centro; un filtro limita la vista a un grupo. Al pulsar una sesión, el
+inspector (a la derecha en pantallas anchas, debajo en las demás) muestra su tema, su
+nota y las acciones: preparar, proyectar, abrir la propuesta, material del alumnado y
+anotar. Preparar y anotar funcionan con cualquier sesión de la semana visible, no solo
+con las de hoy. **Biblioteca** reúne las fuentes («Fuentes») y
 las consultas con referencias («Preguntar»). Las rutas antiguas siguen funcionando:
-`#diario` se reescribe como `#clases`, y `#propuestas` y `#asistente` son subvistas.
+`#diario` se reescribe como `#clases`, y `#propuestas`, `#historial` y `#asistente` son subvistas.
 
 En pantallas de hasta 650 px, el carril pasa a una barra inferior fija de cuatro
 destinos y la acción principal de Hoy queda encima, en la zona del pulgar. Entre 651
@@ -1345,7 +1351,7 @@ y 900 px se conserva el carril de iconos. El enlace «Saltar al contenido» apar
 recibir el foco. Las propuestas abiertas reúnen sus acciones en una barra; en móvil
 las acciones secundarias están dentro de «Más».
 
-El armazón y Hoy usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
+El armazón, Hoy y Clases › Semana usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
 vistas que aún no se han migrado se muestran sobre una lámina clara, con su aspecto de
 siempre; los documentos (guía, material del alumnado, proyección e impresión) seguirán
 en superficie clara también después de migrar.

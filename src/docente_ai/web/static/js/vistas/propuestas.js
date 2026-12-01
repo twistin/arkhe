@@ -8,6 +8,7 @@ import {
 } from '../ui.js';
 import { resultHTML } from '../componentes/documentos.js';
 import { draft, store, subjectName } from '../state.js';
+import { buscarSesion } from '../componentes/sesiones.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
 
 export function proposals() {
@@ -337,8 +338,7 @@ async function accionOpenExpandProposal() {
 }
 
 async function accionOpenPrepareSession({target}) {
-  const session = store.state.agenda.sessions.find(item => item.id === target.dataset
-    .prepareSession);
+  const session = buscarSesion(target.dataset.prepareSession);
   if (session) proposalModal(session);
 }
 

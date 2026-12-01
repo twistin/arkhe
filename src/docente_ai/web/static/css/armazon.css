@@ -202,15 +202,17 @@ main.lamina {
   }
   .carril-enlace[aria-current="page"] { background: none; color: var(--acento); }
   .carril-enlace .nav-count { display: none; }
+  /* El LED del proveedor ocupa el último hueco de la barra; pulsarlo abre Ajustes. */
   .estado {
-    position: fixed;
-    top: var(--espacio-3);
-    right: var(--espacio-3);
+    flex: 0 0 auto;
+    justify-content: center;
     margin: 0;
-    padding: var(--espacio-2);
-    border-radius: 50%;
+    padding: 0 var(--espacio-2);
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
-  .connection { width: 28px; height: 28px; justify-content: center; }
+  .connection { width: var(--alto-control); height: var(--alto-control); justify-content: center; }
   .connection > span:last-child {
     position: absolute;
     width: 1px;
@@ -226,7 +228,7 @@ main.lamina {
 }
 
 /* Cabecera de vista: título breve, sin antetítulo ni entradilla. */
-.page-head h1 { font: 600 22px/1.25 var(--fuente-ui); letter-spacing: 0; }
+.page-head h1 { margin: 0; font: 600 22px/1.25 var(--fuente-ui); letter-spacing: 0; }
 
 @media print {
   .carril, .skip { display: none; }

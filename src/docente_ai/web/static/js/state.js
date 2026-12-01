@@ -17,14 +17,17 @@ export const store = {
   connectionLost: false,
   isClosed: false,
   selectedRunStats: null,
-  selectedDocIds: []
+  selectedDocIds: [],
+  // Clases: grupo filtrado ('' = todos) y sesión abierta en el inspector.
+  claseGrupo: '',
+  claseSesion: ''
 };
-// Rutas: Hoy, Clases (con Propuestas como subvista), Biblioteca (con Preguntar) y Ajustes.
-export const VISTAS = ['hoy', 'clases', 'propuestas', 'biblioteca', 'asistente', 'ajustes'];
+// Rutas: Hoy, Clases (con Propuestas e Historial como subvistas), Biblioteca (con Preguntar) y Ajustes.
+export const VISTAS = ['hoy', 'clases', 'propuestas', 'historial', 'biblioteca', 'asistente', 'ajustes'];
 // Rutas antiguas que siguen funcionando para no romper enlaces guardados.
 export const REDIRECCIONES = {diario: 'clases'};
 // Subvistas que se muestran bajo otra entrada del carril.
-export const SECCION = {propuestas: 'clases', asistente: 'biblioteca'};
+export const SECCION = {propuestas: 'clases', historial: 'clases', asistente: 'biblioteca'};
 export const view = () => {
   const ruta = location.hash.slice(1);
   const destino = REDIRECCIONES[ruta] || ruta;

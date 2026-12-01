@@ -19,12 +19,6 @@
 }
 
 @media (max-width: 650px) {
- .planner-mode-tabs, .planner-nav-left, .planner-nav-right { flex-wrap: wrap; }
- .planner-date-picker-label { flex-wrap: wrap; max-width: 100%; }
- .planner-nav-bar > * { min-width: 0; max-width: 100%; }
-}
-
-@media (max-width: 650px) {
  .page-head { flex-direction: column; align-items: stretch; gap: var(--espacio-4); }
  .head-actions { flex-wrap: wrap; }
 }

@@ -493,7 +493,6 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 .bib-header,
 .ntam-block-head,
 .ntam-num-badge,
-.planner-nav-center,
 .score-meta-bar,
 .score-range-badge,
 .score-time-badge,
@@ -522,7 +521,6 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 .textarea, .wide { width: 100%; }
 .score-start-input, .score-end-input { width: var(--ancho-campo); max-width: 100%; }
 .result, .result-cover-copy, .result-title-container, .panel-left, .panel-right, .planner { min-width: 0; }
-.planner-session-subject { color: var(--green); font-weight: var(--peso-medio); }
 .book-spine, .library-art, .onboarding-mark { color: var(--green); padding: var(--espacio-4); }
 .didactic-score-wrapper, .score-preview-container, .verovio-score-preview { max-width: 100%; overflow-x: auto; }
 .score-loading, .he-entendido-container { padding: var(--espacio-4); text-align: center; }

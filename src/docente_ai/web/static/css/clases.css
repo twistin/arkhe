@@ -1,0 +1,186 @@
+/* Vista Clases › Semana: rejilla de la semana e inspector de la sesión elegida. */
+.vista-clases { display: flex; flex-direction: column; gap: var(--espacio-4); max-width: 1440px; }
+.vista-clases .page-head { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
+.vista-clases .page-head h1 { color: var(--texto); }
+.vista-clases .subnav { margin-bottom: 0; border-color: var(--linea); }
+.vista-clases .subnav-enlace { color: var(--texto-tenue); }
+.vista-clases .subnav-enlace[aria-current="page"] { background: var(--elevado); color: var(--texto); }
+
+.clases-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: var(--elevado);
+  color: var(--texto);
+  font: 600 13px var(--fuente-ui);
+  white-space: nowrap;
+}
+.clases-boton:hover { border-color: var(--texto-tenue); }
+.clases-boton svg { width: 16px; height: 16px; }
+.clases-boton-icono { width: var(--alto-control); padding: 0; }
+.clases-boton-primario { border-color: var(--acento); background: var(--acento); color: var(--acento-sobre); }
+.clases-boton-primario:hover { border-color: var(--acento); filter: brightness(1.08); }
+
+.clases-grupos { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.clases-chip {
+  min-height: 36px;
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--texto-tenue);
+  font: 600 13px var(--fuente-ui);
+}
+.clases-chip[aria-pressed="true"] { border-color: var(--acento-borde); background: var(--acento-suave); color: var(--texto); }
+
+.clases-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
+.clases-semana { flex: 1; min-width: 12rem; margin: 0 var(--espacio-2); color: var(--texto); font: 600 15px var(--fuente-ui); }
+.clases-fecha {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  color: var(--texto-tenue);
+  font: 500 12px var(--fuente-mono);
+}
+.clases-fecha .planner-date-input {
+  min-height: var(--alto-control);
+  padding: 0 var(--espacio-3);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  color: var(--texto);
+  font: 500 16px var(--fuente-mono);
+}
+
+.clases-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espacio-6); align-items: start; }
+@media (min-width: 1280px) {
+  .clases-cuerpo { grid-template-columns: minmax(0, 1fr) 300px; }
+  .clases-inspector { position: sticky; top: var(--espacio-6); }
+}
+
+.clases-semana-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espacio-2); }
+@media (min-width: 900px) {
+  .clases-semana-rejilla { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+
+.clases-dia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  min-width: 0;
+  padding: var(--espacio-2);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  background: var(--panel);
+}
+.clases-dia-hoy { border-color: var(--acento-borde); }
+.clases-dia-cabecera {
+  margin: 0;
+  padding: var(--espacio-1) var(--espacio-1) var(--espacio-2);
+  border-bottom: 1px solid var(--linea);
+  color: var(--texto-tenue);
+  font: 700 11px var(--fuente-mono);
+  letter-spacing: .08em;
+}
+.clases-dia-hoy .clases-dia-cabecera { color: var(--acento); }
+
+.clases-eventos, .clases-sesiones { display: flex; flex-direction: column; gap: var(--espacio-2); margin: 0; padding: 0; list-style: none; }
+.clases-evento {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-2);
+  padding: var(--espacio-2);
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  color: var(--texto-tenue);
+  font-size: 12px;
+}
+.clases-evento-prioritario, .clases-evento-urgente { color: var(--aviso); }
+
+.clases-tarjeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-1);
+  width: 100%;
+  min-height: 96px;
+  padding: var(--espacio-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+  background: var(--elevado);
+  color: var(--texto);
+  text-align: left;
+  font: inherit;
+}
+.clases-tarjeta:hover { border-color: var(--linea-fuerte); }
+.clases-tarjeta-elegida { border-color: var(--texto); }
+.clases-hora { color: var(--texto-tenue); font: 500 11px var(--fuente-mono); font-variant-numeric: tabular-nums; }
+.clases-grupo { color: var(--texto-tenue); font-size: 12px; }
+.clases-tema { color: var(--texto); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.clases-tarjeta .clases-estado { margin-top: auto; }
+.clases-sin { margin: 0; padding: var(--espacio-2); color: var(--texto-debil); font-size: 12px; }
+
+.clases-estado {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--espacio-2);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 11px;
+  color: var(--texto-tenue);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.clases-estado-aprobada, .clases-estado-anotada { color: var(--ok-texto); border-color: currentColor; }
+.clases-estado-borrador { color: var(--info); border-color: currentColor; }
+.clases-estado-rechazada { color: var(--peligro); border-color: currentColor; }
+.clases-estado-sin-anotar { color: var(--aviso); border-color: currentColor; }
+.clases-estado-sin-preparar { border-style: dashed; }
+
+.clases-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  background: var(--panel);
+}
+.clases-inspector p { margin: 0; }
+.clases-inspector-titulo { margin: 0; color: var(--texto); font: 600 18px/1.3 var(--fuente-ui); }
+.clases-unidad { color: var(--texto-tenue); font-size: 13px; }
+.clases-acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.clases-acciones .clases-boton { flex: 1 1 auto; }
+.clases-nota { padding-top: var(--espacio-3); border-top: 1px solid var(--linea); }
+.clases-nota h3 { margin: 0 0 var(--espacio-1); color: var(--texto-tenue); font: 700 11px var(--fuente-mono); letter-spacing: .08em; text-transform: uppercase; }
+.clases-nota p { color: var(--texto); font-size: 13px; line-height: 1.45; }
+
+.clases-vacio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  padding: var(--espacio-6);
+  border: 1px dashed var(--linea-fuerte);
+  border-radius: var(--radio-panel);
+}
+.clases-vacio p { margin: 0; color: var(--texto); }
+.clases-enlace { display: inline-flex; align-items: center; gap: var(--espacio-2); min-height: var(--alto-control); color: var(--acento); font-weight: 600; }
+.clases-enlace svg { width: 16px; height: 16px; }
+
+/* Por debajo de 900 px los días se apilan y los vacíos ocupan una sola línea. */
+@media (max-width: 899px) {
+  .clases-dia:not(:has(.clases-tarjeta)) { flex-direction: row; align-items: center; justify-content: space-between; }
+  .clases-dia:not(:has(.clases-tarjeta)) .clases-dia-cabecera { padding: var(--espacio-1); border: 0; }
+  .clases-tarjeta { min-height: 0; }
+  .clases-semana { order: -1; flex-basis: 100%; margin: 0; }
+}
+@media (max-width: 650px) {
+  .vista-clases .page-head { flex-direction: row; }
+  .vista-clases .head-actions .clases-boton { padding: 0 var(--espacio-3); }
+}

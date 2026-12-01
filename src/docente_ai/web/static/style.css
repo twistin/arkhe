@@ -8,7 +8,6 @@
 @import url("./css/biblioteca.css") layer(legado);
 @import url("./css/asistente.css") layer(legado);
 @import url("./css/propuestas.css") layer(legado);
-@import url("./css/diario.css") layer(legado);
 @import url("./css/ajustes.css") layer(legado);
 @import url("./css/material-alumnado.css") layer(legado);
 @import url("./css/presentacion.css") layer(legado);
@@ -18,3 +17,4 @@
 @import url("./css/responsive.css") layer(legado);
 @import url("./css/armazon.css") layer(armazon);
 @import url("./css/hoy.css") layer(vistas);
+@import url("./css/clases.css") layer(vistas);

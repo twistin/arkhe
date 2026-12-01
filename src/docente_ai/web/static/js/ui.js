@@ -115,7 +115,9 @@ export function subnav(etiqueta, rutas) {
     `<a class="subnav-enlace" href="#${e(ruta)}"${ruta === activa ? ' aria-current="page"' : ''}>${e(texto)}</a>`
   ).join('') + '</nav>';
 }
-export const subnavClases = () => subnav('Clases', [['clases', 'Semana'], ['propuestas', 'Propuestas']]);
+export const subnavClases = () => subnav('Clases', [
+  ['clases', 'Semana'], ['propuestas', 'Propuestas'], ['historial', 'Historial']
+]);
 export const subnavBiblioteca = () => subnav('Biblioteca', [['biblioteca', 'Fuentes'], ['asistente', 'Preguntar']]);
 
 export function primary(text, action, name = 'plus') {
