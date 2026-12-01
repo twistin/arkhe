@@ -235,18 +235,18 @@
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  color: #065f46;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  color: light-dark(#065f46, #4ade80);
+  background: light-dark(#ecfdf5, transparent);
+  border: 1px solid light-dark(#a7f3d0, currentColor);
   padding: 3px 9px;
   border-radius: 20px;
 }
 .badge:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
-.badge.pending { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+.badge.pending { color: light-dark(#92400e, #fbbf24); background: light-dark(#fffbeb, transparent); border-color: light-dark(#fde68a, currentColor); }
 .badge.pending:before { background: #f59e0b; }
-.badge.approved { color: #065f46; background: #ecfdf5; border-color: #a7f3d0; }
+.badge.approved { color: light-dark(#065f46, #4ade80); background: light-dark(#ecfdf5, transparent); border-color: light-dark(#a7f3d0, currentColor); }
 .badge.approved:before { background: #10b981; }
-.badge.off, .badge.rejected { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+.badge.off, .badge.rejected { color: light-dark(#991b1b, #ff6b4a); background: light-dark(#fef2f2, transparent); border-color: light-dark(#fecaca, currentColor); }
 .badge.off:before, .badge.rejected:before { background: #ef4444; }
 
 /* Document Modal & Upload */

@@ -71,7 +71,6 @@ const {historial} = diario, {settings} = ajustes, {hoy} = vistaHoy, {clases} = v
 const TITULOS = {hoy: 'Hoy', clases: 'Clases', propuestas: 'Propuestas', historial: 'Historial',
   biblioteca: 'Biblioteca',
   asistente: 'Preguntar a tus fuentes', ajustes: 'Ajustes'};
-const VISTAS_MIGRADAS = new Set(['hoy', 'clases', 'propuestas', 'historial']);
 
 export function renderPage() {
   if (store.isClosed) {
@@ -94,8 +93,7 @@ export function renderPage() {
     else link.removeAttribute('aria-current');
   });
   document.title = `Arkhé · ${TITULOS[active]}`;
-  // Hoy ya usa el armazón nuevo; el resto conserva su lámina clara hasta migrarse.
-  main.className = 'content-enter' + (VISTAS_MIGRADAS.has(active) ? '' : ' lamina');
+  main.className = 'content-enter';
   main.innerHTML = ({
     hoy,
     clases,

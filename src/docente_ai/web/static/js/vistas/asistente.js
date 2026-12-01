@@ -41,8 +41,7 @@ export function assistant() {
       }`
     ].join(''),
     `</select></div><div class="form-error" role="alert"></div><div `,
-    `class="form-footer"><p>Respuestas con referencias.<br>Siempre bajo tu `,
-    `revisión.</p><button class="button primary" type="submit" `,
+    `class="form-footer"><span></span><button class="button primary" type="submit" `,
     `${!store.state.config.subjects.length?'disabled':''}>${icon('spark')}`,
     `Generar</button></div></form><div id="answer-result">`,
     [

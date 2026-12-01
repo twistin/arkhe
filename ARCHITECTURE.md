@@ -1358,10 +1358,11 @@ regenerar. Guardar el proveedor solo comprueba el modelo de embeddings si se cam
 importa cada hoja en la suya. Las hojas anteriores van todas en `legado`, de modo que
 el armazón nuevo nunca necesita `!important` para ganarles. `css/tokens.css` añade
 tokens semánticos (`--fondo`, `--panel`, `--texto`, `--acento`, `--ok`…) definidos con
-`light-dark()`: el armazón usa `color-scheme: dark` y `main.lamina` fuerza el claro, así
-que los tokens antiguos y los colores literales de las vistas sin migrar se ven como
-antes. Al migrar una vista se añade a `VISTAS_MIGRADAS` en `main.js`, su hoja pasa a la
-capa `vistas` y se borran sus reglas de `legado` en el mismo cambio.
+`light-dark()`, y los tokens antiguos (`--paper`, `--ink`, `--green`…) también tienen
+pareja oscura. El armazón usa `color-scheme: dark`; `.papel` (propuesta abierta), los
+diálogos y `@media print` fuerzan `color-scheme: light`, así que el mismo CSS heredado se
+ve oscuro en las vistas y claro en los documentos. Los colores literales que quedan en las
+hojas heredadas se sustituyen por tokens o por `light-dark()` al tocarlas.
 
 Rutas (`state.js`): `VISTAS` lista las válidas, `REDIRECCIONES` reescribe las antiguas
 (`diario → clases`) y `SECCION` indica qué entrada del carril ilumina cada subvista

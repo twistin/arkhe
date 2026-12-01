@@ -7,10 +7,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Diálogos y avisos de las vistas heredadas siguen en claro hasta su migración. */
+/* Diálogos y avisos siguen en claro: dentro van la guía, el material y la proyección. */
 dialog, .job-tray, #toast {
   color-scheme: light;
   color: var(--ink);
   font: 14px/1.55 var(--sans);
 }
-main.lamina { font: 14px/1.55 var(--sans); }
+
+/* Controles sin clase propia: el CSS heredado los sobrescribe donde los estiliza. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea {
+  min-height: 36px;
+  padding: 0 var(--espacio-3);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  color: var(--texto);
+  font: inherit;
+}
+textarea { padding-block: var(--espacio-2); }

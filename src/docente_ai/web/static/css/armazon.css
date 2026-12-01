@@ -108,15 +108,6 @@ main {
   outline: none;
 }
 
-/* Las vistas aún no migradas conservan su aspecto claro sobre una lámina. */
-main.lamina {
-  color-scheme: light;
-  margin: var(--espacio-3);
-  border-radius: var(--radio-panel);
-  background: var(--paper);
-  color: var(--ink);
-}
-
 .skip {
   position: absolute;
   width: 1px;
@@ -224,14 +215,31 @@ main.lamina {
     padding: var(--espacio-4) var(--espacio-4) calc(var(--barra-inferior) + env(safe-area-inset-bottom) + var(--espacio-6));
     scroll-padding-bottom: calc(var(--barra-inferior) + env(safe-area-inset-bottom));
   }
-  main.lamina { margin: 0; border-radius: 0; }
 }
 
 /* Cabecera de vista: título breve, sin antetítulo ni entradilla. */
 .page-head h1 { margin: 0; font: 600 22px/1.25 var(--fuente-ui); letter-spacing: 0; }
 
 @media print {
+  :root { color-scheme: light; }
   .carril, .skip { display: none; }
   .armazon { display: block; }
-  main.lamina { margin: 0; }
 }
+
+/* El botón principal heredado: texto oscuro sobre el naranja (contraste ≥ 4.5:1). */
+.button.primary { color: light-dark(#ffffff, var(--acento-sobre)); box-shadow: none; }
+
+/* Materia en oscuro: el color de la materia sobre fondo transparente, sin pastel. */
+.subject-tag {
+  background: light-dark(var(--subject-bg), color-mix(in srgb, var(--subject-color) 16%, transparent));
+  color: light-dark(var(--subject-ink), color-mix(in srgb, var(--subject-color) 55%, white));
+  border-color: light-dark(var(--subject-border), color-mix(in srgb, var(--subject-color) 45%, transparent));
+}
+
+/* Títulos de las vistas en la fuente de interfaz; los documentos (.papel) conservan la suya. */
+main :is(h1, h2):not(.papel *) {
+  font-family: var(--fuente-ui);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+main h2:not(.papel *) { font-size: 18px; line-height: 1.3; }

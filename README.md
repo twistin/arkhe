@@ -1355,10 +1355,9 @@ y 900 px se conserva el carril de iconos. El enlace «Saltar al contenido» apar
 recibir el foco. Las propuestas abiertas reúnen sus acciones en una barra; en móvil
 las acciones secundarias están dentro de «Más».
 
-El armazón, Hoy y Clases usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
-vistas que aún no se han migrado se muestran sobre una lámina clara, con su aspecto de
-siempre; los documentos (guía, material del alumnado, proyección e impresión) seguirán
-en superficie clara también después de migrar.
+Toda la interfaz usa el tema oscuro tipo instrumento (referencia: Field Atlas). Los
+documentos siguen en superficie clara: la propuesta abierta, el material del alumnado, la
+proyección, los diálogos y la impresión.
 
 Las confirmaciones usan el diálogo de la aplicación. El envío a proveedores remotos
 solo se autoriza pulsando «Autorizar envío»: cancelar, cerrar o cualquier error
