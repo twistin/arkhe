@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { queue, refresh } from '../componentes/trabajos.js';
 import {
-  $, dialog, render, toast, dateLabel, e, subjectStyle, header, subnavClases, icon, modal, option, primary
+  $, dialog, render, toast, dateLabel, e, header, subnavClases, icon, modal, option, primary
 } from '../ui.js';
 import { resultHTML } from '../componentes/documentos.js';
 import { draft, store, subjectName } from '../state.js';
@@ -13,28 +13,59 @@ import { buscarSesion } from '../componentes/sesiones.js';
 
 export function proposals() {
   const runs = store.state.runs.filter(r => r.kind === 'proposal');
-  const groups = store.state.config.groups;
+  // Propuesta abierta: barra oscura con la vuelta al listado y el documento en papel claro.
   if (store.currentRun?.request.pedagogy) return [
-    `<button class="button ghost small" data-action="close-run">${icon('arrowleft')}Volver a mis propuestas</button>`,
-    resultHTML(store.currentRun)
+    `<div class="propuesta-abierta"><div class="propuesta-barra"><button type="button" class="clases-boton" `,
+    `data-action="close-run">${icon('arrowleft')}Propuestas</button></div>`,
+    `<div class="papel">${resultHTML(store.currentRun)}</div></div>`
   ].join('');
-  return header('Clases', primary('Nueva propuesta', 'new-proposal', 'plus')) + subnavClases() +
-    (runs.length ? [
-        `<div class="library-summary"><span>${e(runs.length)} `,
-        `${runs.length===1?'propuesta guardada':'propuestas guardadas'}`,
-        [
-          `</span><span>Revisa cada propuesta antes de utilizarla</span></div><div class="proposal-list">`
-        ].join(''),
-        `${runs.map(tarjetaPropuesta).join('')}</div>`
-      ].join('') : [
-        `<section class="empty-library"><div class="onboarding-mark">${icon('document')}`,
-        `</div><h2>Una clase empieza con una buena idea.</h2><p>Elige un grupo, un tema y `,
-        [
-          `el tiempo disponible. El asistente propondrá objetivos y actividades con base en tu biblioteca.</p>`
-        ].join(''),
-        `${primary('Preparar una propuesta','new-proposal','plus')}`,
-        `<span class="format-hint">Tú decides qué llevar al aula.</span></section>`
-      ].join(''));
+  const nueva = `<button type="button" class="clases-boton clases-boton-primario" data-action="new-proposal">` +
+    `${icon('plus')}Nueva propuesta</button>`;
+  const cuerpo = runs.length ? gruposPropuestas(runs) : [
+    `<section class="clases-vacio"><p>Aún no hay propuestas.</p>`,
+    `<p class="clases-grupo">Elige un grupo, un tema y el tiempo disponible; `,
+    `la propuesta se apoya en tu biblioteca.</p>`,
+    `</section>`
+  ].join('');
+  return `<div class="vista-clases">${header('Clases', nueva)}${subnavClases()}${cuerpo}</div>`;
+}
+
+// Las propuestas se agrupan por grupo; las que no tienen grupo van a «Sin asignar».
+function gruposPropuestas(runs) {
+  const porGrupo = new Map();
+  for (const run of runs) {
+    const nombre = run.request?.pedagogy?.group?.name || '';
+    if (!porGrupo.has(nombre)) porGrupo.set(nombre, []);
+    porGrupo.get(nombre).push(run);
+  }
+  const nombres = [...porGrupo.keys()].sort((a, b) => !a - !b || a.localeCompare(b, 'es'));
+  return nombres.map(nombre => seccionGrupo(nombre || 'Sin asignar', porGrupo.get(nombre))).join('');
+}
+
+function seccionGrupo(nombre, runs) {
+  return `<section class="propuestas-grupo" aria-label="${e(nombre)}"><h2 class="propuestas-grupo-titulo">` +
+    `${e(nombre)}<span class="clases-hora">${e(runs.length)}</span></h2>` +
+    `<ul class="propuestas-lista">${runs.map(filaPropuesta).join('')}</ul></section>`;
+}
+
+const ESTADOS_REVISION = {
+  approved: {clave: 'aprobada', texto: 'Aprobada'},
+  rejected: {clave: 'rechazada', texto: 'Rechazada'},
+};
+
+function filaPropuesta(r) {
+  const estado = ESTADOS_REVISION[r.review_action] || {clave: 'borrador', texto: 'Borrador'};
+  const titulo = r.display_title || r.title || r.request?.display_title || r.request?.question ||
+    'Propuesta sin título';
+  const minutos = r.request?.pedagogy?.duration_minutes;
+  const meta = [dateLabel(r.created_at), subjectName(r.subject), minutos ? `${minutos} min` : ''].filter(Boolean);
+  return [
+    `<li class="propuestas-fila"><button type="button" class="propuestas-abrir" data-run="${e(r.id)}">`,
+    `<span class="clases-tema">${e(titulo)}</span><span class="clases-grupo">${e(meta.join(' · '))}</span></button>`,
+    `<span class="clases-estado clases-estado-${e(estado.clave)}">${e(estado.texto)}</span>`,
+    `<button type="button" class="clases-boton clases-boton-icono propuestas-eliminar" data-delete-run="${e(r.id)}" `,
+    `aria-label="Eliminar propuesta">${icon('trash')}</button></li>`
+  ].join('');
 }
 
 export function proximasSesionesGrupo(groupId, fromDate = null, limit = 8) {
@@ -249,44 +280,6 @@ export function unitOptions(group) {
   return '<option value="">Sin unidad seleccionada</option>' + store.state.config.curriculum_units.filter(u =>
     u.curriculum_id === binding?.curriculum_id).map(u => option(u.id, u.title, draft('proposal-form',
     'unit'))).join('');
-}
-
-function tarjetaPropuesta(r) {
-
-  const reviewClass = r.review_action === 'approved' ? 'approved' : r.review_action === 'rejected' ?
-    'rejected' : 'pending';
-  const reviewLabel = r.review_action === 'approved' ? 'Aprobada' : r.review_action === 'rejected' ?
-    'Rechazada' : 'Borrador';
-  const subj = r.subject || 'none';
-  const nombreGrupo = r.request?.pedagogy?.group?.name || '';
-  const duration = r.request?.pedagogy?.duration_minutes ? `${r.request.pedagogy.duration_minutes} min` : '';
-  const metaParts = [dateLabel(r.created_at), nombreGrupo, duration].filter(Boolean);
-  return [
-    `<article class="proposal-card subject-colored" style="${e(subjectStyle(subj))}" data-subject="${e(subj)}`,
-    `">\n          <div class="proposal-card-header">\n            <div `,
-    [
-      `class="proposal-card-tags">\n              <span class="subject-badge subject-tag" ` +
-      `style="${e(subjectStyle(subj))}">`
-    ].join(''),
-    `${e(subjectName(r.subject) || 'Sin materia')}</span>\n              <span class="badge `,
-    `${reviewClass}">${reviewLabel}`,
-    `</span>\n            </div>\n            <button class="icon-button danger `,
-    `proposal-delete-btn" data-delete-run="${e(r.id)}`,
-    `" aria-label="Eliminar propuesta" title="Eliminar propuesta">${icon('trash')}`,
-    [
-      `</button>\n          </div>\n          <button class="proposal-card-body" data-run="${e(r.id)}`
-    ].join(''),
-    `">\n            <h3 class="proposal-card-title">`,
-    `${e(r.display_title || r.title || r.request?.display_title || r.request?.question || 'Propuesta sin título')}`,
-    [
-      `</h3>\n            <div class="proposal-card-meta">\n              <span>${e(metaParts.join(' · '))}`
-    ].join(''),
-    [
-      `</span>\n            </div>\n            <span class="proposal-card-cta">Abrir propuesta `
-    ].join(''),
-    `${icon('arrow')}</span>\n          </button>\n        </article>`
-  ].join('');
-
 }
 
 // Acciones y formularios de este módulo; delegación central en main.js.

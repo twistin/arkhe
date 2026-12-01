@@ -1341,7 +1341,9 @@ y los eventos del centro; un filtro limita la vista a un grupo. Al pulsar una se
 inspector (a la derecha en pantallas anchas, debajo en las demás) muestra su tema, su
 nota y las acciones: preparar, proyectar, abrir la propuesta, material del alumnado y
 anotar. Preparar y anotar funcionan con cualquier sesión de la semana visible, no solo
-con las de hoy. **Biblioteca** reúne las fuentes («Fuentes») y
+con las de hoy. En «Propuestas» el listado se agrupa por grupo, con las propuestas sin grupo
+en «Sin asignar», y cada fila muestra fecha, materia, duración y estado de revisión. Una
+propuesta abierta se lee sobre papel claro, con «Propuestas» arriba para volver. **Biblioteca** reúne las fuentes («Fuentes») y
 las consultas con referencias («Preguntar»). Las rutas antiguas siguen funcionando:
 `#diario` se reescribe como `#clases`, y `#propuestas`, `#historial` y `#asistente` son subvistas.
 
@@ -1351,7 +1353,7 @@ y 900 px se conserva el carril de iconos. El enlace «Saltar al contenido» apar
 recibir el foco. Las propuestas abiertas reúnen sus acciones en una barra; en móvil
 las acciones secundarias están dentro de «Más».
 
-El armazón, Hoy y Clases › Semana usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
+El armazón, Hoy, Clases › Semana y Clases › Propuestas usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
 vistas que aún no se han migrado se muestran sobre una lámina clara, con su aspecto de
 siempre; los documentos (guía, material del alumnado, proyección e impresión) seguirán
 en superficie clara también después de migrar.

@@ -184,3 +184,70 @@
   .vista-clases .page-head { flex-direction: row; }
   .vista-clases .head-actions .clases-boton { padding: 0 var(--espacio-3); }
 }
+
+/* Clases › Propuestas: listado por grupo y propuesta abierta en papel claro. */
+.propuestas-grupo { display: flex; flex-direction: column; gap: var(--espacio-2); }
+.propuestas-grupo-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-2);
+  margin: var(--espacio-2) 0 0;
+  color: var(--texto-tenue);
+  font: 700 11px var(--fuente-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.propuestas-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  background: var(--panel);
+}
+.propuestas-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-1) var(--espacio-2) var(--espacio-1) 0;
+}
+.propuestas-fila + .propuestas-fila { border-top: 1px solid var(--linea); }
+.propuestas-abrir {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  justify-content: center;
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  color: var(--texto);
+  text-align: left;
+  font: inherit;
+}
+.propuestas-abrir:hover .clases-tema { color: var(--acento); }
+.propuestas-eliminar { border-color: transparent; background: none; color: var(--texto-tenue); }
+.propuestas-eliminar:hover { border-color: var(--peligro); color: var(--peligro); }
+
+.propuesta-abierta { display: flex; flex-direction: column; gap: var(--espacio-4); max-width: 1180px; }
+.propuesta-barra { display: flex; align-items: center; gap: var(--espacio-2); }
+
+/* El documento conserva su aspecto de papel: tokens claros y tipografía de lectura. */
+.papel {
+  color-scheme: light;
+  padding: var(--espacio-6);
+  border-radius: var(--radio-panel);
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.55 var(--sans);
+}
+
+@media (max-width: 650px) {
+  .propuestas-fila { grid-template-columns: minmax(0, 1fr) auto; }
+  .propuestas-fila > .clases-estado { grid-column: 1; grid-row: 2; justify-self: start; margin: 0 0 var(--espacio-2) var(--espacio-4); }
+  .propuestas-eliminar { grid-column: 2; grid-row: 1 / span 2; }
+  .papel { margin-inline: calc(-1 * var(--espacio-4)); padding: var(--espacio-4); border-radius: 0; }
+}

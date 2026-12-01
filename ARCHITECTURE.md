@@ -1372,7 +1372,9 @@ de `agenda` y `planner` del estado y reutiliza los manejadores existentes
 guarda en `store.claseGrupo` y `store.claseSesion` el filtro y la sesión del inspector, y
 es la dueña de la navegación de semanas (`planner-prev`, `planner-next`, `planner-today`
 y el cambio de `.planner-date-input`). `vistas/diario.js` conserva el historial y los
-diálogos de registro. `componentes/sesiones.js` reúne lo que comparten Hoy y Clases:
+diálogos de registro. `vistas/propuestas.js` agrupa el listado por grupo y envuelve la
+propuesta abierta en `.papel`, que fuerza `color-scheme: light` para que el documento
+conserve tokens y estilos heredados. `componentes/sesiones.js` reúne lo que comparten Hoy y Clases:
 `tramo`, `momento`, `estadoPropuesta`, `estadoSesion` y `buscarSesion`, que busca en la
 semana del planificador y en la agenda del día. El inventario de paridad del refactor está
 en `docs/parity.md`.
