@@ -181,7 +181,8 @@
   .clases-semana { order: -1; flex-basis: 100%; margin: 0; }
 }
 @media (max-width: 650px) {
-  .vista-clases .page-head { flex-direction: row; }
+  .vista-clases .page-head { flex-direction: row; flex-wrap: wrap; }
+  .vista-clases .head-actions { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
   .vista-clases .head-actions .clases-boton { padding: 0 var(--espacio-3); }
 }
 
@@ -250,4 +251,15 @@
   .propuestas-fila > .clases-estado { grid-column: 1; grid-row: 2; justify-self: start; margin: 0 0 var(--espacio-2) var(--espacio-4); }
   .propuestas-eliminar { grid-column: 2; grid-row: 1 / span 2; }
   .papel { margin-inline: calc(-1 * var(--espacio-4)); padding: var(--espacio-4); border-radius: 0; }
+}
+
+/* Clases › Historial: misma lista que Propuestas, con la fecha delante. */
+.historial-fila { grid-template-columns: 72px minmax(0, 1fr) auto auto; padding-left: var(--espacio-4); }
+.historial-fecha { color: var(--texto-tenue); font: 600 12px var(--fuente-mono); font-variant-numeric: tabular-nums; }
+@media (max-width: 650px) {
+  .historial-fila { grid-template-columns: minmax(0, 1fr) auto; }
+  .historial-fila > .historial-fecha { grid-column: 1; padding-top: var(--espacio-2); }
+  .historial-fila > .propuestas-abrir { grid-column: 1; padding-inline: 0; }
+  .historial-fila > .clases-estado { margin-left: 0; grid-row: auto; }
+  .historial-fila > .propuestas-eliminar { grid-row: 1 / span 3; }
 }

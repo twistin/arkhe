@@ -204,6 +204,21 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
                 assert caja['y'] + caja['height'] <= viewport['height']
                 if profile == 'movil':
                     assert caja['y'] > viewport['height'] / 2
+            if view == 'historial':
+                # Un registro sintético: la fila abre el feedback y la carpeta de la sesión.
+                page.evaluate('''async () => {
+                  const {store} = await import('/assets/js/state.js');
+                  const {render} = await import('/assets/js/ui.js');
+                  store.state.records = [{id: 'r1', session_date: '2026-09-07', group_id: 'historia-3gp',
+                    duration_minutes: 55, topic: 'Tetracordos griegos',
+                    feedback: {next_session_note: 'Retomar el epitafio de Seikilos.'}}];
+                  render();
+                }''')
+                assert page.locator('.historial-fila').count() == 1
+                assert page.locator('.historial-fila [data-session-record="r1"]').is_visible()
+                assert page.locator('.historial-fila [data-reveal-record="r1"]').is_visible()
+                assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+                page.screenshot(path=str(capture_dir / f'{profile}-historial-con-registro.png'), full_page=True)
             if view == 'clases':
                 assert page.locator('.planner-date-input').input_value() == '2026-09-07'
                 # La sesión de la semana se abre en el inspector con su acción principal.

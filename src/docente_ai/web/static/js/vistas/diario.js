@@ -1,5 +1,5 @@
 import { refresh } from '../componentes/trabajos.js';
-import { dialog, toast, e, header, subnavClases, icon, modal, option, primary } from '../ui.js';
+import { dialog, toast, e, header, subnavClases, icon, modal, option } from '../ui.js';
 import { api, request } from '../api.js';
 import { store } from '../state.js';
 import { buscarSesion } from '../componentes/sesiones.js';
@@ -8,24 +8,14 @@ import { buscarSesion } from '../componentes/sesiones.js';
 // Clases › Historial: registros del diario. La semana vive en vistas/clases.js.
 export function historial() {
   const records = store.state.records || [];
-  return header('Clases', primary('Registrar otra sesión', 'new-feedback', 'record')) + subnavClases() +
-    renderHistoryList(records);
-}
-
-function renderHistoryList(records) {
-  return [
-    `<section class="folder-banner diary-folder"><div class="folder-symbol">${icon('folder')}`,
-    `</div><div class="folder-copy"><h3>Material de sesiones ordenado por fecha</h3>`,
-    `<p>Guías, material del alumnado, anexos y feedback se guardan en 03 Diario `,
-    `docente.</p></div><button class="button ghost" data-action="reveal-diary">Abrir carpeta `,
-    `${icon('external')}</button></section>`
-  ].join('') +
-  (records.length ? `<div class="diary-list">${records.map(entradaDiario).join('')}</div>` : [
-    `<section class="empty-library diary-empty"><div class="onboarding-mark">${icon('record')}</div>`,
-    `<h2>Tu experiencia también forma parte del sistema.</h2><p>Después de cada `,
-    `clase, anota qué funcionó, qué cambiarías y por dónde continuar.</p>`,
-    `${primary('Registrar la primera sesión','new-feedback','record')}</section>`
-  ].join(''));
+  const acciones = `<button type="button" class="clases-boton" data-action="reveal-diary">` +
+    `${icon('folder')}Abrir carpeta</button><button type="button" class="clases-boton clases-boton-primario" ` +
+    `data-action="new-feedback">${icon('record')}Registrar sesión</button>`;
+  const cuerpo = records.length ?
+    `<ul class="propuestas-lista">${records.map(entradaDiario).join('')}</ul>` :
+    `<section class="clases-vacio"><p>Aún no has anotado ninguna sesión.</p><p class="clases-grupo">` +
+    `Después de cada clase, anota qué funcionó, qué cambiarías y por dónde continuar.</p></section>`;
+  return `<div class="vista-clases">${header('Clases', acciones)}${subnavClases()}${cuerpo}</div>`;
 }
 
 export function recordModal(runId, run) {
@@ -154,39 +144,22 @@ function nombreGrupo(id) {
   return store.state.config.groups.find(group => group.id === id)?.name || id;
 }
 
+// Una sesión registrada: fecha, grupo, tema, lo anotado y si el feedback está completo.
 function entradaDiario(record) {
   const fb = record.feedback || {};
-  const complete = !!(fb.what_worked || fb.what_failed || fb.next_session_note);
+  const completo = !!(fb.what_worked || fb.what_failed || fb.next_session_note);
+  const fecha = new Intl.DateTimeFormat('es', {day: '2-digit', month: 'short'})
+    .format(new Date(record.session_date + 'T12:00:00')).toLocaleUpperCase('es');
+  const estado = completo ? {clave: 'anotada', texto: 'Anotada'} : {clave: 'sin-anotar', texto: 'Pendiente'};
+  const resumen = completo ? fb.next_session_note || fb.what_worked || 'Feedback registrado' : 'Feedback pendiente';
   return [
-    [
-      `<article class="diary-entry"><div class="diary-date"><strong>${e(record.session_date.slice(8,10))}`
-    ].join(''),
-    `</strong><span>`,
-    [
-      `${
-        e(new Intl.DateTimeFormat('es', {
-          month: 'short'
-        }).format(new Date(record.session_date + 'T12:00:00')))
-      }`
-    ].join(''),
-    [
-      `</span></div><div class="diary-entry-copy"><span class="eyebrow">${e(nombreGrupo(record.group_id))} · `
-    ].join(''),
-    `${e(record.duration_minutes)} min</span><h3>${e(record.topic)}</h3><p>`,
-    [
-      `${
-        complete ? e(fb.next_session_note || fb.what_worked || 'Feedback registrado') : 'Feedback pendiente'
-      }`
-    ].join(''),
-    [
-      `</p></div><span class="badge ${complete?'':'pending'}">${complete?'Registrado':'Pendiente'}`
-    ].join(''),
-    `</span><button class="button small" data-session-record="${e(record.id)}">`,
-    `${complete?'Revisar feedback':'Completar feedback'}`,
-    `</button><button class="icon-button" data-reveal-record="${e(record.id)}`,
-    [
-      `" aria-label="Abrir carpeta de la sesión" title="Abrir carpeta">${icon('folder')}</button></article>`
-    ].join('')
+    `<li class="propuestas-fila historial-fila"><span class="historial-fecha">${e(fecha)}</span>`,
+    `<button type="button" class="propuestas-abrir" data-session-record="${e(record.id)}">`,
+    `<span class="clases-grupo">${e(nombreGrupo(record.group_id))} · ${e(record.duration_minutes)} min</span>`,
+    `<span class="clases-tema">${e(record.topic)}</span><span class="clases-grupo">${e(resumen)}</span></button>`,
+    `<span class="clases-estado clases-estado-${e(estado.clave)}">${e(estado.texto)}</span>`,
+    `<button type="button" class="clases-boton clases-boton-icono propuestas-eliminar" `,
+    `data-reveal-record="${e(record.id)}" aria-label="Abrir carpeta de la sesión">${icon('folder')}</button></li>`
   ].join('');
 }
 

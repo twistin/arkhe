@@ -406,7 +406,6 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 .error-state,
 .empty,
 .empty-compact,
-.diary-empty,
 .score-no-candidates,
 .infographic-empty { padding: var(--espacio-6); text-align: center; color: var(--muted); }
 .initial-loading { display: flex; justify-content: center; align-items: center; gap: var(--espacio-3); }
@@ -449,8 +448,6 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 .card,
 .coverage-block,
 .detail-card,
-.diary-entry,
-.diary-entry-copy,
 .didactic-escalera-card,
 .didactic-gsp-card,
 .didactic-monocordio-card,
@@ -477,7 +474,6 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 /* Rejillas de las vistas. */
 .claim-sources-list,
 .clean-bullet-list,
-.diary-list,
 .egypt-instruments-grid,
 .ntam-blocks-grid,
 .score-voices-list,
@@ -507,7 +503,7 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px
 .activity-deliverable, .activity-task, .step-deliverable, .step-instructions, .step-solution,
 .step-student-task, .step-teacher-notes, .student-objectives { display: block; margin-block: var(--espacio-3); }
 .bib-title, .score-voice-name, .editable-title { font-weight: var(--peso-fuerte); color: var(--ink); }
-.abstention-sources, .accent-muted, .bib-loc, .claim-source-empty, .diary-date, .diary-folder,
+.abstention-sources, .accent-muted, .bib-loc, .claim-source-empty,
 .ejemplo-pendiente-texto, .inbox-status, .live-notice, .req-ejecutor, .score-path-label,
 .score-voice-note, .tc-cents-formula { color: var(--muted); font-size: var(--texto-pequeno); }
 .bib-quote, .req-description { line-height: var(--interlineado-amplio); margin-block: var(--espacio-3); }

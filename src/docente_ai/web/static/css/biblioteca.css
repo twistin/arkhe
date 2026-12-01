@@ -1,31 +1,6 @@
 /* biblioteca: reglas originales conservadas, sin cambios de declaraciones. */
 
 
-.folder-banner {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 24px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--white);
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 30px;
-}
-.folder-banner > .folder-symbol {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--green-border);
-  border-radius: 10px;
-  color: var(--green);
-  background: var(--green-light);
-}
-.folder-banner > .folder-symbol svg { width: 22px; height: 22px; }
-.folder-copy { flex: 1; min-width: 0; }
-.folder-copy h3 { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
-.folder-copy p { font-size: 12px; color: var(--muted); }
 
 .library-toolbar {
   display: flex;
@@ -386,9 +361,6 @@ details.metadata form {
 
 /* Biblioteca móvil: reservar espacio al título y permitir etiquetas completas. */
 @media (max-width: 650px) {
- .folder-banner { flex-wrap: wrap; gap: var(--espacio-3); }
- .folder-copy { flex-basis: calc(100% - var(--espacio-8) - var(--espacio-4)); }
- .folder-banner > .button { margin-left: auto; }
  .library-toolbar { flex-wrap: wrap; gap: var(--espacio-3); }
  .library-toolbar .tabs { display: flex; flex-wrap: wrap; max-width: 100%; }
  .library-toolbar .tabs > * { flex: 0 0 auto; white-space: normal; }

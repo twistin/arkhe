@@ -71,7 +71,7 @@ const {historial} = diario, {settings} = ajustes, {hoy} = vistaHoy, {clases} = v
 const TITULOS = {hoy: 'Hoy', clases: 'Clases', propuestas: 'Propuestas', historial: 'Historial',
   biblioteca: 'Biblioteca',
   asistente: 'Preguntar a tus fuentes', ajustes: 'Ajustes'};
-const VISTAS_MIGRADAS = new Set(['hoy', 'clases', 'propuestas']);
+const VISTAS_MIGRADAS = new Set(['hoy', 'clases', 'propuestas', 'historial']);
 
 export function renderPage() {
   if (store.isClosed) {
