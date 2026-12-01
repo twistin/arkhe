@@ -1,0 +1,235 @@
+/* Armazón: carril de navegación, estado del proveedor y lámina de las vistas heredadas. */
+.armazon {
+  display: grid;
+  grid-template-columns: var(--carril) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.carril {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  padding: var(--espacio-6) var(--espacio-3) var(--espacio-4);
+  background: var(--panel);
+  border-right: 1px solid var(--linea);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  padding: 0 var(--espacio-3);
+  color: var(--texto);
+  font: 700 13px/1 var(--fuente-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.carril-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.carril-enlace {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 42px;
+  padding: 0 var(--espacio-3);
+  border: 1px solid transparent;
+  border-radius: var(--radio-control);
+  color: var(--texto-tenue);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+.carril-enlace:hover { color: var(--texto); background: var(--elevado); }
+.carril-enlace[aria-current="page"] {
+  color: var(--texto);
+  background: var(--acento-suave);
+  border-color: var(--acento-borde);
+}
+.carril-enlace[aria-current="page"] svg { color: var(--acento); }
+.carril-enlace .nav-count {
+  margin-left: auto;
+  color: var(--texto-tenue);
+  font: 500 11px var(--fuente-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.estado {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  background: var(--hundido);
+}
+.connection {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: 600 11px/1.3 var(--fuente-mono);
+  text-align: left;
+}
+#generation-indicator {
+  color: var(--texto-tenue);
+  font: 500 11px/1.4 var(--fuente-mono);
+  overflow-wrap: anywhere;
+}
+.status-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
+}
+.status-dot.offline { background: var(--aviso); box-shadow: 0 0 6px var(--aviso); }
+.status-dot.checking { background: var(--texto-debil); box-shadow: none; }
+
+main {
+  min-width: 0;
+  padding: var(--espacio-6) var(--espacio-8) var(--espacio-8);
+  outline: none;
+}
+
+/* Las vistas aún no migradas conservan su aspecto claro sobre una lámina. */
+main.lamina {
+  color-scheme: light;
+  margin: var(--espacio-3);
+  border-radius: var(--radio-panel);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip:focus {
+  z-index: 100;
+  top: var(--espacio-2);
+  left: var(--espacio-2);
+  width: auto;
+  height: auto;
+  clip-path: none;
+  padding: var(--espacio-3);
+  border-radius: var(--radio-control);
+  background: var(--acento);
+  color: var(--acento-sobre);
+}
+
+:where(.armazon) :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Subnavegación de una sección (Clases: Semana · Propuestas; Biblioteca: Fuentes · Preguntar). */
+.subnav {
+  display: flex;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-6);
+  padding: 3px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line, var(--linea));
+  border-radius: var(--radio-control);
+}
+.subnav-enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--espacio-4);
+  border-radius: 5px;
+  color: var(--muted, var(--texto-tenue));
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+.subnav-enlace[aria-current="page"] { background: var(--sidebar-hover, var(--elevado)); color: var(--ink, var(--texto)); }
+
+@media (min-width: 651px) and (max-width: 900px) {
+  .armazon { grid-template-columns: 72px minmax(0, 1fr); }
+  .carril { padding-inline: var(--espacio-2); }
+  .marca span, .carril-enlace > span:not(:first-child), .estado #generation-indicator, .connection > span:last-child { display: none; }
+  .marca, .carril-enlace { justify-content: center; padding-inline: 0; }
+  .estado { align-items: center; }
+  main { padding-inline: var(--espacio-6); }
+}
+
+/* Móvil: barra inferior en la zona del pulgar; el contenido deja sitio debajo. */
+@media (max-width: 650px) {
+  .armazon { display: block; }
+  .carril {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    height: auto;
+    flex-direction: row;
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-right: 0;
+    border-top: 1px solid var(--linea);
+  }
+  .marca, #generation-indicator { display: none; }
+  .carril-lista { flex: 1; flex-direction: row; gap: 0; }
+  .carril-lista > li { flex: 1; }
+  .carril-enlace {
+    height: var(--barra-inferior);
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 11px;
+  }
+  .carril-enlace[aria-current="page"] { background: none; color: var(--acento); }
+  .carril-enlace .nav-count { display: none; }
+  .estado {
+    position: fixed;
+    top: var(--espacio-3);
+    right: var(--espacio-3);
+    margin: 0;
+    padding: var(--espacio-2);
+    border-radius: 50%;
+  }
+  .connection { width: 28px; height: 28px; justify-content: center; }
+  .connection > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  main {
+    padding: var(--espacio-4) var(--espacio-4) calc(var(--barra-inferior) + env(safe-area-inset-bottom) + var(--espacio-6));
+    scroll-padding-bottom: calc(var(--barra-inferior) + env(safe-area-inset-bottom));
+  }
+  main.lamina { margin: 0; border-radius: 0; }
+}
+
+/* Cabecera de vista: título breve, sin antetítulo ni entradilla. */
+.page-head h1 { font: 600 22px/1.25 var(--fuente-ui); letter-spacing: 0; }
+
+@media print {
+  .carril, .skip { display: none; }
+  .armazon { display: block; }
+  main.lamina { margin: 0; }
+}

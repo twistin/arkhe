@@ -283,7 +283,7 @@ function panelConocimiento() {
 }
 
 export function settings() {
-  return header('MI ESPACIO', 'A tu manera.', 'Organiza tus materias, grupos y entorno de trabajo local.') + [
+  return header('Ajustes') + [
     [
       `<div class="settings-grid">${runStatsPanel()}\n  ${panelMaterias()}\n  ${panelGrupos()}\n  `
     ].join(''),

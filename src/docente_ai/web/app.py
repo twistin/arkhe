@@ -198,7 +198,8 @@ def create_app(root, *, port=8765, workspace=None, allowed_hosts=None, server=No
         html = (STATIC / 'index.html').read_text().replace('__TOKEN__', token).replace('__VERSION__', str(mtime))
         workspace_id = hashlib.sha256(str(ws.root).encode()).hexdigest()
         if server:
-            html = html.replace('</header>', '<button data-action="logout" class="button">Cerrar sesión</button></header>')
+            html = html.replace('<!-- acciones-servidor -->',
+                                '<button type="button" data-action="logout" class="button">Cerrar sesión</button>')
         return HTMLResponse(html, headers={
             'X-Arkhe-Workspace': workspace_id,
             'X-Enjambre-Workspace': workspace_id,  # Compatibilidad con lanzadores anteriores.

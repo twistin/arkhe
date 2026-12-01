@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f5f0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0c0f">
   <meta name="docente-token" content="__TOKEN__">
-  <title>Arkhé · Espacio docente</title>
+  <title>Arkhé</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/style.css?v=__VERSION__">
   <script src="/assets/mermaid.min.js" defer></script>
@@ -13,27 +13,22 @@
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#biblioteca" aria-label="Arkhé, biblioteca"><img src="/assets/mark.svg" alt="" width="32" height="32"><span>Arkhé<span class="brand-caption">ESPACIO DOCENTE</span></span></a>
-      <button type="button" class="menu-movil button" aria-expanded="false" aria-controls="navegacion-movil">Menú</button>
-      <div id="navegacion-movil" class="navegacion-movil">
-      <div class="workspace-label"><span class="workspace-initial">E</span><span>Mi espacio<span>Biblioteca personal</span></span><span class="tiny-dot"></span></div>
-      <nav aria-label="Navegación principal">
-        <a href="#biblioteca" data-nav="biblioteca" aria-label="Biblioteca" title="Biblioteca"><span data-icon="library"></span><span>Biblioteca</span><span class="nav-count" id="source-count">0</span></a>
-        <a href="#asistente" data-nav="asistente" aria-label="Asistente" title="Asistente"><span data-icon="spark"></span><span>Asistente</span></a>
-        <a href="#propuestas" data-nav="propuestas" aria-label="Propuestas" title="Propuestas"><span data-icon="document"></span><span>Propuestas</span></a>
-        <a href="#diario" data-nav="diario" aria-label="Diario docente" title="Diario docente"><span data-icon="record"></span><span>Diario docente</span></a>
-      </nav>
-      <div class="sidebar-note"><span class="eyebrow">A TU CRITERIO</span><p>El conocimiento lo eliges tú.<br>El asistente te ayuda a trabajarlo.</p><span class="small-rule"></span></div>
-      <div class="sidebar-bottom"><a href="#ajustes" data-nav="ajustes" aria-label="Ajustes del espacio" title="Ajustes del espacio"><span data-icon="settings"></span><span>Ajustes del espacio</span></a><div class="local-note"><span class="tiny-dot"></span><span>Biblioteca en tu equipo</span><span data-icon="shield"></span></div></div>
+  <div class="armazon">
+    <nav class="carril" aria-label="Navegación principal">
+      <a class="marca" href="#hoy" aria-label="Arkhé, hoy"><img src="/assets/mark.svg" alt="" width="20" height="20"><span>Arkhé</span></a>
+      <ul class="carril-lista">
+        <li><a class="carril-enlace" href="#hoy" data-nav="hoy"><span data-icon="hoy"></span><span>Hoy</span></a></li>
+        <li><a class="carril-enlace" href="#clases" data-nav="clases"><span data-icon="calendario"></span><span>Clases</span></a></li>
+        <li><a class="carril-enlace" href="#biblioteca" data-nav="biblioteca"><span data-icon="library"></span><span>Biblioteca</span><span class="nav-count" id="source-count">0</span></a></li>
+        <li><a class="carril-enlace" href="#ajustes" data-nav="ajustes"><span data-icon="settings"></span><span>Ajustes</span></a></li>
+      </ul>
+      <div class="estado">
+        <button type="button" class="connection" id="connection" data-action="status"><span class="status-dot checking"></span><span>Comprobando motor</span></button>
+        <span id="generation-indicator" role="status">Comprobando proveedor…</span>
+        <!-- acciones-servidor -->
       </div>
-    </aside>
-    <div class="workspace-main">
-      <header class="topbar"><div class="breadcrumb">Mi espacio <span>/</span> <strong id="section-name">Biblioteca</strong></div><span id="generation-indicator" role="status">Comprobando proveedor…</span><button class="connection" id="connection" data-action="status"><span class="status-dot checking"></span><span>Comprobando motor</span></button></header>
-      <main id="main" tabindex="-1"><div class="initial-loading"><span class="spinner"></span> Abriendo tu espacio…</div></main>
-      <footer class="page-footer"><span>ARKHÉ</span><span>Fuentes propias. Criterio docente.</span></footer>
-    </div>
+    </nav>
+    <main id="main" tabindex="-1"><div class="initial-loading"><span class="spinner"></span> Abriendo tu espacio…</div></main>
   </div>
   <div id="job-tray" class="job-tray" hidden aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>

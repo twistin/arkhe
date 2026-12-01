@@ -1,16 +1,20 @@
-/* Manifiesto local. Conservar este orden de la cascada. */
-@import url("./css/tokens.css");
-@import url("./css/base.css");
-@import url("./css/components.css");
-@import url("./css/eventos-centro.css");
-@import url("./css/biblioteca.css");
-@import url("./css/asistente.css");
-@import url("./css/propuestas.css");
-@import url("./css/diario.css");
-@import url("./css/ajustes.css");
-@import url("./css/material-alumnado.css");
-@import url("./css/presentacion.css");
-@import url("./css/infografias.css");
-@import url("./css/visuales.css");
-@import url("./css/print.css");
-@import url("./css/responsive.css");
+/* Manifiesto local. Las capas fijan la cascada: lo heredado nunca gana al armazón. */
+@layer tokens, base, legado, armazon, vistas;
+@import url("./css/tokens.css") layer(tokens);
+@import url("./css/fundamentos.css") layer(base);
+@import url("./css/base.css") layer(legado);
+@import url("./css/components.css") layer(legado);
+@import url("./css/eventos-centro.css") layer(legado);
+@import url("./css/biblioteca.css") layer(legado);
+@import url("./css/asistente.css") layer(legado);
+@import url("./css/propuestas.css") layer(legado);
+@import url("./css/diario.css") layer(legado);
+@import url("./css/ajustes.css") layer(legado);
+@import url("./css/material-alumnado.css") layer(legado);
+@import url("./css/presentacion.css") layer(legado);
+@import url("./css/infografias.css") layer(legado);
+@import url("./css/visuales.css") layer(legado);
+@import url("./css/print.css") layer(legado);
+@import url("./css/responsive.css") layer(legado);
+@import url("./css/armazon.css") layer(armazon);
+@import url("./css/hoy.css") layer(vistas);

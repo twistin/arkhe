@@ -100,7 +100,7 @@ def test_panel_eventos_en_navegador(synthetic_ui, tmp_path, ancho):
         pagina.on('pageerror', lambda error: errores.append(str(error)))
         pagina.clock.set_fixed_time(datetime(2026, 10, 6, tzinfo=timezone.utc))
         pagina.goto('http://127.0.0.1:8765')
-        pagina.locator('.daily-agenda').wait_for()
+        pagina.locator('.vista-hoy').wait_for()
         assert pagina.locator('.evento-destacado h2').inner_text() == 'Audición · Guitarra'
         assert '19:00' in pagina.locator('.evento-destacado p').inner_text()
         pagina.locator('.eventos-centro summary').click()

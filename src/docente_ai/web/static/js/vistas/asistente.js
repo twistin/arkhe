@@ -1,6 +1,8 @@
 import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { queue } from '../componentes/trabajos.js';
-import { modal, render, toast, dateLabel, e, header, icon, option, runStatus, subjectOptions } from '../ui.js';
+import {
+  modal, render, toast, dateLabel, e, header, subnavBiblioteca, icon, option, runStatus, subjectOptions
+} from '../ui.js';
 import { resultHTML } from '../componentes/documentos.js';
 import { draft, readyDocs, store, subjectName } from '../state.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
@@ -8,8 +10,7 @@ import { draft, readyDocs, store, subjectName } from '../state.js';
 export function assistant() {
   const subject = draft('ask-form', 'subject', store.selected || store.state.config.subjects[0]?.id || '');
   const count = readyDocs(subject).length;
-  return header('ASISTENTE DOCUMENTAL', 'Piensa con tus fuentes.',
-    'Consulta, contrasta y desarrolla ideas a partir de tu biblioteca.') + [
+  return header('Preguntar a tus fuentes') + subnavBiblioteca() + [
     `<div class="workspace-grid"><div><form id="ask-form" class="panel" `,
     `data-form="ask"><div class="field"><label class="label" for="ask-subject">¿En `,
     `qué materia estás trabajando?</label><select id="ask-subject" name="subject" required>`,

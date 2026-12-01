@@ -1324,14 +1324,31 @@ pasajes por relevancia, una respuesta con JSON cortado ya no descarta el lote
 entero: se aprovechan las puntuaciones completas y solo las que faltan reciben la
 puntuación de reserva.
 
-### Navegación en móvil
+### Navegación: Hoy, Clases, Biblioteca y Ajustes
 
-En pantallas de hasta 650 px, Arkhé muestra una barra superior de hasta 64 px con
-la marca y el botón «Menú». La navegación se despliega dentro del flujo de la página;
-se cierra con Escape o al elegir un destino y devuelve el foco al botón. Entre 651 y
-900 px se conserva el carril de iconos. El enlace «Saltar al contenido» aparece al
+Arkhé abre en **Hoy**: la clase en curso (o la próxima) aparece arriba con su acción
+principal, «Proyectar» si tiene propuesta vinculada o «Preparar» si no la tiene, junto a
+«Abrir propuesta» y «Anotar». Debajo va el resto del día, una fila por sesión con su
+momento (ahora, próxima, hecha) y el estado de la propuesta (sin preparar, borrador,
+aprobada, rechazada, sin anotar), siempre con texto además del color. El lateral cuenta lo
+pendiente: sesiones de hoy sin anotar y sesiones de la semana sin preparar, y muestra el
+aviso de eventos del centro.
+
+El carril tiene cuatro destinos. **Clases** reúne el planificador semanal («Semana») y
+el listado de propuestas («Propuestas»); **Biblioteca** reúne las fuentes («Fuentes») y
+las consultas con referencias («Preguntar»). Las rutas antiguas siguen funcionando:
+`#diario` se reescribe como `#clases`, y `#propuestas` y `#asistente` son subvistas.
+
+En pantallas de hasta 650 px, el carril pasa a una barra inferior fija de cuatro
+destinos y la acción principal de Hoy queda encima, en la zona del pulgar. Entre 651
+y 900 px se conserva el carril de iconos. El enlace «Saltar al contenido» aparece al
 recibir el foco. Las propuestas abiertas reúnen sus acciones en una barra; en móvil
 las acciones secundarias están dentro de «Más».
+
+El armazón y Hoy usan el tema oscuro tipo instrumento (referencia: Field Atlas). Las
+vistas que aún no se han migrado se muestran sobre una lámina clara, con su aspecto de
+siempre; los documentos (guía, material del alumnado, proyección e impresión) seguirán
+en superficie clara también después de migrar.
 
 Las confirmaciones usan el diálogo de la aplicación. El envío a proveedores remotos
 solo se autoriza pulsando «Autorizar envío»: cancelar, cerrar o cualquier error

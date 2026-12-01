@@ -8,7 +8,7 @@ import {
   e,
   subjectStyle,
   formatPeriod,
-  header,
+  header, subnavBiblioteca,
   icon,
   modal,
   option,
@@ -25,14 +25,10 @@ import { store, subjectName } from '../state.js';
 
 export function library() {
   const subjectPeriods = (store.selected ? store.state.subject_periods?.[store.selected] : []) || [];
-  return header('BIBLIOTECA DE CONOCIMIENTO', 'Tus fuentes, en un solo lugar.',
-    'Elige el conocimiento con el que trabajará tu asistente.', primary('Añadir documentos', 'add-source')
-  ) + [
-    `<section class="folder-banner"><div class="folder-symbol">${icon('folder')}`,
-    `</div><div class="folder-copy"><h3>Una biblioteca que sigue siendo tuya</h3><p>`,
-    `Añade archivos aquí o cópialos a tu carpeta Conocimiento.</p></div><button `,
-    `class="button ghost" data-action="reveal">Abrir carpeta ${icon('external')}`,
-    `</button></section>\n  <div class="library-toolbar"><div class="tabs" `,
+  return header('Biblioteca', primary('Añadir documentos', 'add-source') +
+    `<button class="button ghost" data-action="reveal">Abrir carpeta ${icon('external')}</button>`
+  ) + subnavBiblioteca() + [
+    `<div class="library-toolbar"><div class="tabs" `,
     `role="tablist" aria-label="Tipo de fuente">`,
     [
       `${

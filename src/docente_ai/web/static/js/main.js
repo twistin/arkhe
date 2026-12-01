@@ -1,8 +1,8 @@
 // Registro de módulos, delegación de eventos y coordinación de la navegación.
-import {store, view} from './state.js';
+import {store, view, seccion, REDIRECCIONES} from './state.js';
 import {$, dialog, e, fail, icon, main, render} from './ui.js';
-import {dailyAgenda} from './componentes/agenda.js';
 import {checkStatus, monitor, refresh} from './componentes/trabajos.js';
+import * as vistaHoy from './vistas/hoy.js';
 import * as biblioteca from './vistas/biblioteca.js';
 import * as diario from './vistas/diario.js';
 import * as ajustes from './vistas/ajustes.js';
@@ -25,6 +25,7 @@ import * as importarMusicxml from './componentes/importar-musicxml.js';
 import * as visuales from './componentes/visuales.js';
 
 const modules = [
+  vistaHoy,
   biblioteca,
   diario,
   ajustes,
@@ -62,7 +63,10 @@ function findHandler(map, name) {
   return handler;
 }
 const {library} = biblioteca, {assistant} = asistente, {proposals} = propuestas;
-const {diary} = diario, {settings} = ajustes;
+const {diary} = diario, {settings} = ajustes, {hoy} = vistaHoy;
+const TITULOS = {hoy: 'Hoy', clases: 'Clases', propuestas: 'Propuestas', biblioteca: 'Biblioteca',
+  asistente: 'Preguntar a tus fuentes', ajustes: 'Ajustes'};
+const VISTAS_MIGRADAS = new Set(['hoy']);
 
 export function renderPage() {
   if (store.isClosed) {
@@ -79,26 +83,20 @@ export function renderPage() {
   const indicators = [store.state.provider_info?.indicator, store.state.pedagogy_provider_info?.indicator]
     .filter(Boolean);
   $('#generation-indicator').textContent = [...new Set(indicators)].join(' · ') || 'Proveedor sin configurar';
+  const activa = seccion(active);
   document.querySelectorAll('[data-nav]').forEach(link => {
-    link.classList.toggle('active', link.dataset.nav === active);
-    if (link.dataset.nav === active) link.setAttribute('aria-current', 'page');
+    if (link.dataset.nav === activa) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  $('#section-name').textContent = ({
-    biblioteca: 'Biblioteca',
-    asistente: 'Asistente',
-    propuestas: 'Propuestas',
-    diario: 'Diario docente',
-    ajustes: 'Ajustes'
-  })[active];
-  document.title = `Arkhé · ${$('#section-name').textContent}`;
-  main.className = 'content-enter';
-  const propuestaAbierta = active === 'propuestas' && store.currentRun?.request.pedagogy;
-  main.innerHTML = (propuestaAbierta ? '' : dailyAgenda() + eventosCentro.panelEventosCentro()) + ({
+  document.title = `Arkhé · ${TITULOS[active]}`;
+  // Hoy ya usa el armazón nuevo; el resto conserva su lámina clara hasta migrarse.
+  main.className = 'content-enter' + (VISTAS_MIGRADAS.has(active) ? '' : ' lamina');
+  main.innerHTML = ({
+    hoy,
+    clases: diary,
     biblioteca: library,
     asistente: assistant,
     propuestas: proposals,
-    diario: diary,
     ajustes: settings
   })[active]();
   if (store.state.server_mode) {
@@ -108,7 +106,7 @@ export function renderPage() {
     document.querySelectorAll('[data-reveal-record]').forEach(node => {
       node.textContent = 'Descargar sesión';
     });
-    document.querySelector('.local-note').textContent = 'Biblioteca privada · Servidor UE';
+    $('#generation-indicator').textContent += ' · Servidor UE';
     document.querySelectorAll('input[name="api_key"]').forEach(node => {
       node.disabled = true;
       node.placeholder = 'Clave administrada en el servidor';
@@ -138,18 +136,13 @@ document.addEventListener('enjambre:render', renderPage);
 document.addEventListener('enjambre:navigate', event => {
   location.hash = event.detail;
 });
-const botonMenu = document.querySelector('.menu-movil');
-function cerrarMenu() {
-  if (botonMenu.getAttribute('aria-expanded') !== 'true') return;
-  botonMenu.setAttribute('aria-expanded', 'false');
-  botonMenu.focus();
+// Las rutas antiguas se reescriben para que el enlace visible sea el nuevo.
+function redirigir() {
+  const destino = REDIRECCIONES[location.hash.slice(1)];
+  if (destino) history.replaceState(null, '', '#' + destino);
 }
-botonMenu.addEventListener('click', () => {
-  botonMenu.setAttribute('aria-expanded', String(botonMenu.getAttribute('aria-expanded') !== 'true'));
-});
-document.addEventListener('keydown', evento => { if (evento.key === 'Escape') cerrarMenu(); });
-window.addEventListener('hashchange', cerrarMenu);
-document.addEventListener('click', evento => { if (evento.target.closest('[data-nav], .brand')) cerrarMenu(); });
+redirigir();
+window.addEventListener('hashchange', redirigir);
 document.addEventListener('click', async event => {
   if (event.target.closest('.skip')) {
     event.preventDefault();

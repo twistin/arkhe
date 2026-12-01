@@ -500,7 +500,7 @@ sintético; falta la evaluación pedagógica con los materiales reales del profe
 
 Starlette y Uvicorn sirven una aplicación con HTML, CSS y JavaScript nativos,
 sin compilador ni dependencias JavaScript. El diseño utiliza tipografías locales,
-colores discretos y navegación Biblioteca / Asistente / Propuestas / Ajustes.
+colores discretos y navegación Hoy / Clases / Biblioteca / Ajustes (véase «Armazón y capas CSS»).
 El servidor escucha únicamente en loopback. Valida Host y Origin y exige un token
 por proceso para la API; una política CSP limita los recursos al propio servidor.
 
@@ -1351,3 +1351,21 @@ el destino principal como en la reserva. El cambio de modelo requiere autorizar
 el nuevo destino y conserva la clave del Llavero. El botón «Generar propuesta»
 de la revisión de requisitos comprueba el consentimiento vigente también al
 regenerar. Guardar el proveedor solo comprueba el modelo de embeddings si se cambia.
+
+## Armazón y capas CSS (refactor Hoy y Clases)
+
+`static/style.css` declara el orden de capas `tokens, base, legado, armazon, vistas` e
+importa cada hoja en la suya. Las hojas anteriores van todas en `legado`, de modo que
+el armazón nuevo nunca necesita `!important` para ganarles. `css/tokens.css` añade
+tokens semánticos (`--fondo`, `--panel`, `--texto`, `--acento`, `--ok`…) definidos con
+`light-dark()`: el armazón usa `color-scheme: dark` y `main.lamina` fuerza el claro, así
+que los tokens antiguos y los colores literales de las vistas sin migrar se ven como
+antes. Al migrar una vista se añade a `VISTAS_MIGRADAS` en `main.js`, su hoja pasa a la
+capa `vistas` y se borran sus reglas de `legado` en el mismo cambio.
+
+Rutas (`state.js`): `VISTAS` lista las válidas, `REDIRECCIONES` reescribe las antiguas
+(`diario → clases`) y `SECCION` indica qué entrada del carril ilumina cada subvista
+(`propuestas → clases`, `asistente → biblioteca`). `vistas/hoy.js` solo compone datos
+de `agenda` y `planner` del estado y reutiliza los manejadores existentes
+(`data-prepare-session`, `data-feedback-session`, `data-session-record`, `data-run`,
+`data-presentation-run`). El inventario de paridad del refactor está en `docs/parity.md`.

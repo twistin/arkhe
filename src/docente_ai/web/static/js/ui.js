@@ -1,6 +1,6 @@
 // Módulo local: responsabilidad separada sin alterar el contenido.
 import {
-  store
+  store, view
 } from './state.js';
 
 export const $ = (s, root = document) => root.querySelector(s);
@@ -12,6 +12,8 @@ export const e = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   "'": '&#39;'
 } [c]));
 const paths = {
+  hoy: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  calendario: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
   library: '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 4 15-4 1z"/>',
   spark: '<path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8L12 3Z"/><path ' +
     'd="m20 2 .8 1.7L22.5 4l-1.7.8L20 6.5l-.8-1.7L17.5 4l1.7-.3Z"/>',
@@ -101,16 +103,20 @@ export function fail(error) {
   else toast(error.message, true);
 }
 
-export function header(eyebrow, title, description, actions = '') {
-  return [
-    [
-      `<section class="page-head"><div><span class="eyebrow">${e(eyebrow)}</span><h1>${e(title)}</h1><p>`
-    ].join(''),
-    [
-      `${e(description)}</p></div>${actions ? `<div class="head-actions">${actions}</div>` : ''}</section>`
-    ].join('')
-  ].join('');
+export function header(title, actions = '') {
+  return `<section class="page-head"><h1>${e(title)}</h1>` +
+    `${actions ? `<div class="head-actions">${actions}</div>` : ''}</section>`;
 }
+
+// Pestañas de una sección del carril; cada una es una ruta propia.
+export function subnav(etiqueta, rutas) {
+  const activa = view();
+  return `<nav class="subnav" aria-label="${e(etiqueta)}">` + rutas.map(([ruta, texto]) =>
+    `<a class="subnav-enlace" href="#${e(ruta)}"${ruta === activa ? ' aria-current="page"' : ''}>${e(texto)}</a>`
+  ).join('') + '</nav>';
+}
+export const subnavClases = () => subnav('Clases', [['clases', 'Semana'], ['propuestas', 'Propuestas']]);
+export const subnavBiblioteca = () => subnav('Biblioteca', [['biblioteca', 'Fuentes'], ['asistente', 'Preguntar']]);
 
 export function primary(text, action, name = 'plus') {
   return `<button class="button primary" data-action="${e(action)}">${icon(name)}${e(text)}</button>`;

@@ -66,8 +66,8 @@ def test_bundle_arkhe_conserva_lanzador_anterior(tmp_path, monkeypatch):
 def test_marca_y_familias_tipograficas():
     static = ROOT / 'src/docente_ai/web/static'
     html = (static / 'index.html').read_text()
-    assert '<title>Arkhé · Espacio docente</title>' in html
-    assert 'aria-label="Arkhé, biblioteca"' in html and '<span>ARKHÉ</span>' in html
+    assert '<title>Arkhé</title>' in html
+    assert 'aria-label="Arkhé, hoy"' in html and '<span>Arkhé</span>' in html
     assert 'Enjambre' not in html and 'enjambre' not in html
     for file in ['base.css', 'tokens.css']:
         css = (static / 'css' / file).read_text()

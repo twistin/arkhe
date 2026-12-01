@@ -1,5 +1,5 @@
 import { refresh } from '../componentes/trabajos.js';
-import { dialog, toast, e, header, icon, modal, option, primary, render, subjectStyle } from '../ui.js';
+import { dialog, toast, e, header, subnavClases, icon, modal, option, primary, render, subjectStyle } from '../ui.js';
 import { api, request } from '../api.js';
 import { store } from '../state.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
@@ -27,9 +27,7 @@ export function diary() {
     ? renderPlannerWeek(planner)
     : renderHistoryList(records);
 
-  return header('ESPACIO DEL PROFESOR', 'Planificador y diario docente.',
-      'Organiza tus sesiones semanales, vincula propuestas y registra lo ocurrido en el aula.', primary(
-        'Registrar otra sesión', 'new-feedback', 'record')) +
+  return header('Clases', primary('Registrar otra sesión', 'new-feedback', 'record')) + subnavClases() +
     modeTabs +
     bodyContent;
 }

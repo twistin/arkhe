@@ -25,7 +25,9 @@ from test_pedagogy import proposal
 from test_ui_actions import registro, ROOT as JS_ROOT
 
 BASELINE = Path(__file__).parent / 'ui_baseline'
-VIEWS = ('biblioteca', 'asistente', 'propuestas', 'diario', 'ajustes')
+VIEWS = ('hoy', 'clases', 'propuestas', 'biblioteca', 'asistente', 'ajustes')
+# Subvistas que iluminan otra entrada del carril.
+SECCION = {'propuestas': 'clases', 'asistente': 'biblioteca'}
 ORIGIN = 'http://127.0.0.1:8765'
 FIXED_TIME = datetime(2026, 9, 7, 10, 15, tzinfo=timezone.utc)
 
@@ -178,7 +180,7 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
                 page.wait_for_function("() => document.querySelector('#main h1') && document.querySelector('#connection').textContent.includes('conectado')", timeout=10000)
             except playwright.TimeoutError:
                 pytest.fail('Arranque fallido: ' + repr(report) + ' · ' + page.locator('#main').inner_text())
-            assert page.locator(f'[data-nav="{view}"]').get_attribute('aria-current') == 'page'
+            assert page.locator(f'[data-nav="{SECCION.get(view, view)}"]').get_attribute('aria-current') == 'page'
             if view == 'ajustes':
                 assert page.locator('[data-action="download-calendar"]').evaluate("""n => {
                     const boton = n.getBoundingClientRect(), tarjeta = n.closest('.panel').getBoundingClientRect();
@@ -193,9 +195,21 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
                 assert page.locator('.source-title').bounding_box()['width'] > 180
                 assert page.locator('.source-title').is_visible()
                 assert page.get_by_role('tab', name='Todas las fuentes').is_visible()
-            if view == 'diario':
+            if view == 'hoy':
+                # La capacidad central: la próxima clase y su acción principal a un toque.
+                assert page.locator('.hoy-destacada').count() == 1
+                primaria = page.locator('.hoy-destacada .hoy-boton-primario')
+                assert primaria.is_visible()
+                caja = primaria.bounding_box()
+                assert caja['y'] + caja['height'] <= viewport['height']
+                if profile == 'movil':
+                    assert caja['y'] > viewport['height'] / 2
+            if view == 'clases':
                 assert page.locator('.planner-date-input').input_value() == '2026-09-07'
             capture(page, view)
+        page.goto(ORIGIN + '/#diario')
+        page.wait_for_function("() => location.hash === '#clases'")
+        assert page.locator('[data-nav="clases"]').get_attribute('aria-current') == 'page'
         page.goto(ORIGIN + '/#ajustes')
         assert page.get_by_text('Lunes · 17:00–18:00 · Aula 1', exact=True).is_visible()
         assert page.get_by_text('2026-10-12 · Clase cancelada', exact=True).is_visible()
@@ -294,18 +308,15 @@ def test_ui_smoke(synthetic_ui, tmp_path, profile, viewport):
         }""") == 1
         capture(page, 'propuesta-abierta')
         if profile == 'movil':
-            assert page.locator('.sidebar').bounding_box()['height'] <= 64
-            page.locator('.menu-movil').click()
-            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'true'
-            page.keyboard.press('Escape')
-            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'false'
-            assert page.locator('.menu-movil').evaluate('(nodo) => nodo === document.activeElement')
-            page.locator('.menu-movil').click()
-            page.locator('[data-nav="propuestas"]').click()
-            assert page.locator('.menu-movil').get_attribute('aria-expanded') == 'false'
-            assert page.locator('.menu-movil').evaluate('(nodo) => nodo === document.activeElement')
+            # Barra inferior fija: cuatro destinos al alcance del pulgar, también tras desplazar.
+            barra = page.locator('.carril').bounding_box()
+            assert barra['height'] <= 72 and barra['y'] + barra['height'] == viewport['height']
+            assert page.locator('.carril-enlace').count() == 4
+            assert all(caja['height'] >= 44 for caja in
+                       [enlace.bounding_box() for enlace in page.locator('.carril-enlace').all()])
             page.evaluate('window.scrollTo(0, 500)')
-            assert page.locator('.sidebar').bounding_box()['y'] < 0
+            barra = page.locator('.carril').bounding_box()
+            assert barra['y'] + barra['height'] == viewport['height']
             capture(page, 'propuesta-desplazada', completa=False)
             page.evaluate('window.scrollTo(0, 0)')
         # Recuperar la propuesta original de Egipto; la sintética solo sirve para la guía abierta.

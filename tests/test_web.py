@@ -110,7 +110,7 @@ def test_shell_local_assets_and_empty_state(web):
     assert (ws.knowledge/'02 Material docente/historia-i').is_dir()
     assert (ws.knowledge/'_LEEME.md').is_file()
     assert 'agenda' in state
-    assert 'dailyAgenda' in client.get('/assets/js/componentes/agenda.js').text
+    assert 'sesionesDeHoy' in client.get('/assets/js/vistas/hoy.js').text
     assert 'Material para el alumnado' in client.get('/assets/js/componentes/material-alumnado.js').text
 
 

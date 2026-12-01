@@ -3,7 +3,9 @@ import { camposArchivoMusicxml, prepararArchivoMusicxml } from '../componentes/i
 import { api } from '../api.js';
 import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { queue, refresh } from '../componentes/trabajos.js';
-import { $, dialog, render, toast, dateLabel, e, subjectStyle, header, icon, modal, option, primary } from '../ui.js';
+import {
+  $, dialog, render, toast, dateLabel, e, subjectStyle, header, subnavClases, icon, modal, option, primary
+} from '../ui.js';
 import { resultHTML } from '../componentes/documentos.js';
 import { draft, store, subjectName } from '../state.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
@@ -15,9 +17,7 @@ export function proposals() {
     `<button class="button ghost small" data-action="close-run">${icon('arrowleft')}Volver a mis propuestas</button>`,
     resultHTML(store.currentRun)
   ].join('');
-  return header('TALLER DOCENTE', 'De las fuentes a la clase.',
-      'Propuestas a tu medida, para revisar y hacer tuyas.', primary('Nueva propuesta', 'new-proposal',
-        'plus')) +
+  return header('Clases', primary('Nueva propuesta', 'new-proposal', 'plus')) + subnavClases() +
     (runs.length ? [
         `<div class="library-summary"><span>${e(runs.length)} `,
         `${runs.length===1?'propuesta guardada':'propuestas guardadas'}`,

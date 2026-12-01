@@ -34,3 +34,40 @@
  --ancho-tarjeta: 16rem; --ancho-nodo: 12rem; --interlineado: 1.55;
  --interlineado-amplio: 1.7; --peso-fuerte: 700; --peso-medio: 600;
 }
+
+/*
+ * Tokens semánticos del armazón (referencia visual: Field Atlas).
+ * Las vistas migradas usan solo estos nombres; los de arriba sirven a las vistas
+ * heredadas, que se muestran en una lámina clara hasta que se migren.
+ * light-dark() resuelve según color-scheme del elemento: el armazón es oscuro y
+ * una lámina o un documento fuerzan el claro.
+ */
+:root {
+  color-scheme: dark;
+  --fondo:        light-dark(#f6f7f9, #0a0c0f);
+  --panel:        light-dark(#ffffff, #12161c);
+  --hundido:      light-dark(#eef0f3, #07090c);
+  --elevado:      light-dark(#ffffff, #181d25);
+  --texto:        light-dark(#0f1217, #f1f3f7);
+  --texto-tenue:  light-dark(#4f5866, #9aa3b2);
+  --texto-debil:  light-dark(#6b7380, #5d6675);
+  --linea:        light-dark(rgb(15 18 23 / 10%), rgb(255 255 255 / 8%));
+  --linea-fuerte: light-dark(rgb(15 18 23 / 20%), rgb(255 255 255 / 16%));
+  --acento:       light-dark(#c2410c, #ff5a1f);
+  --acento-sobre: #0a0c0f;
+  --acento-suave: rgb(255 90 31 / 14%);
+  --acento-borde: rgb(255 90 31 / 45%);
+  --ok:           light-dark(#15803d, #22c55e);
+  --ok-texto:     light-dark(#15803d, #4ade80);
+  --aviso:        light-dark(#a16207, #fbbf24);
+  --info:         light-dark(#1d4ed8, #93c5fd);
+  --peligro:      light-dark(#b91c1c, #ff3b1f);
+  --fuente-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --fuente-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radio-control: 7px;
+  --radio-panel: 10px;
+  --alto-control: 44px;
+  --carril: 208px;
+  --barra-inferior: 64px;
+}
+:root[data-theme="light"] { color-scheme: light; }

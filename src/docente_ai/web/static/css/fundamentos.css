@@ -1,0 +1,16 @@
+/* Fundamentos: valores por defecto que las capas heredadas pueden sobrescribir. */
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 14px/1.5 var(--fuente-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Diálogos y avisos de las vistas heredadas siguen en claro hasta su migración. */
+dialog, .job-tray, #toast {
+  color-scheme: light;
+  color: var(--ink);
+  font: 14px/1.55 var(--sans);
+}
+main.lamina { font: 14px/1.55 var(--sans); }
