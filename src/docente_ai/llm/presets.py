@@ -5,7 +5,7 @@ PRESETS = {
                'secret_name': '', 'response_format': 'json_schema', 'models': {}},
     'deepseek': {'name': 'DeepSeek', 'transport': 'openai', 'streaming': True, 'base_url': 'https://api.deepseek.com',
                  'data_residency': 'fuera-ue', 'secret_name': 'deepseek_api_key', 'response_format': 'json_object',
-                 'models': {'deepseek-chat': 'json_object', 'deepseek-reasoner': 'none'}},
+                 'models': {'deepseek-flash': 'json_object', 'deepseek-v4-pro': 'json_object'}},
     'mistral': {'name': 'Mistral', 'transport': 'openai', 'streaming': True, 'base_url': 'https://api.eu.mistral.ai/v1',
                 'data_residency': 'ue', 'secret_name': 'mistral_api_key', 'response_format': 'json_schema',
                 'models': {'mistral-small-latest': 'json_schema', 'mistral-large-latest': 'json_schema'}},

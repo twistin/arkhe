@@ -488,6 +488,8 @@ class OpenAICompatibleGenerator:
             body['temperature'] = self.settings.temperature
         if self.settings.provider == 'gemini' and _gemini_admite_razonamiento(model):
             body['reasoning_effort'] = 'high' if self.settings.think else 'low'
+        if self.settings.provider == 'deepseek' and model in ('deepseek-flash', 'deepseek-v4-pro'):
+            body['thinking'] = {'type': 'enabled' if self.settings.think else 'disabled'}
         # El formato depende de la capacidad declarada, no del nombre del proveedor.
         if self.settings.response_format == 'json_object':
             body['response_format'] = {'type': 'json_object'}

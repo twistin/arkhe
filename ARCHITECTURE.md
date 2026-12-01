@@ -1340,3 +1340,14 @@ conserva Egipto y las cinco tarjetas 1A, 1B, 2, 3 y 4. `scripts/check_ui_local.p
 permite limitar las actualizaciones con `--update-views`; el registro por captura,
 con dimensiones y motivo, está en `tests/ui_baseline/arkhe-diferencias.md`.
 La ejecución normal compara las capturas generadas con las referencias sin modificarlas.
+
+Al guardar el motor se ofrece inmediatamente la autorización explícita del
+proveedor principal si está pendiente. Antes de consultar se refresca el destino
+guardado para evitar utilizar un consentimiento obsoleto de otra pestaña.
+
+DeepSeek ofrece `deepseek-flash` y `deepseek-v4-pro`. Al cargar ajustes antiguos,
+Arkhé actualiza `deepseek-chat` a Flash y `deepseek-reasoner` a Pro, tanto en
+el destino principal como en la reserva. El cambio de modelo requiere autorizar
+el nuevo destino y conserva la clave del Llavero. El botón «Generar propuesta»
+de la revisión de requisitos comprueba el consentimiento vigente también al
+regenerar. Guardar el proveedor solo comprueba el modelo de embeddings si se cambia.

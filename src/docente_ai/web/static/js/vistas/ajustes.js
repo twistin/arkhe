@@ -1,3 +1,4 @@
+import { ensureRemoteConsent } from '../componentes/consentimiento.js';
 import { api } from '../api.js';
 import { checkStatus, refresh } from '../componentes/trabajos.js';
 import { view, store, subjectName } from '../state.js';
@@ -347,6 +348,8 @@ async function formularioModels({form, data}) {
   await refresh();
   await checkStatus();
   toast('Configuración de motor actualizada.');
+  await ensureRemoteConsent();
+  await refresh();
 }
 
 export const actions = {

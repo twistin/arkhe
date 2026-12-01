@@ -1350,3 +1350,14 @@ propuesta abierta con un esquema sintético y un viewport móvil tras desplazars
 La impresión mantiene Egipto con sus cinco tarjetas de audición. Actualiza únicamente
 las vistas revisadas mediante `--update-baseline --update-views ...`; cada referencia
 se documenta en `tests/ui_baseline/arkhe-diferencias.md`.
+
+Al guardar el motor se ofrece inmediatamente la autorización explícita del
+proveedor principal si está pendiente. Antes de consultar se refresca el destino
+guardado para evitar utilizar un consentimiento obsoleto de otra pestaña.
+
+DeepSeek ofrece `deepseek-flash` y `deepseek-v4-pro`. Al cargar ajustes antiguos,
+Arkhé actualiza `deepseek-chat` a Flash y `deepseek-reasoner` a Pro, tanto en
+el destino principal como en la reserva. El cambio de modelo requiere autorizar
+el nuevo destino y conserva la clave del Llavero. El botón «Generar propuesta»
+de la revisión de requisitos comprueba el consentimiento vigente también al
+regenerar. Guardar el proveedor solo comprueba el modelo de embeddings si se cambia.

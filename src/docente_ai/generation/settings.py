@@ -70,7 +70,8 @@ class GenerationSettings:
             if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
                 raise ValueError('El endpoint debe ser HTTPS sin credenciales, parámetros ni fragmentos.')
             object.__setattr__(self, 'base_url', endpoint.rstrip('/'))
-            capability = self.response_format or preset['models'].get(self.model, preset['response_format'])
+            predeterminado = 'none' if (self.provider, self.model) == ('deepseek', 'deepseek-reasoner') else preset['response_format']
+            capability = self.response_format or preset['models'].get(self.model, predeterminado)
             if capability not in ('none', 'json_object', 'json_schema'):
                 raise ValueError('response_format debe ser none, json_object o json_schema.')
             object.__setattr__(self, 'response_format', capability)
@@ -171,6 +172,20 @@ def load_settings(path: Path) -> GenerationSettings:
         raise ValueError('Se necesitan schema_version: 1 y generation.')
     if not isinstance(data['generation'], dict):
         raise ValueError('generation debe ser un objeto.')
+    # Las autorizaciones se calculan por modelo. Al actualizarlo se pide una nueva.
+    generacion = data['generation']
+    anteriores = {'deepseek-chat': 'deepseek-flash', 'deepseek-reasoner': 'deepseek-v4-pro'}
+    for proveedor, modelo, permiso in [('provider', 'model', 'remote_consent'),
+                                        ('fallback_provider', 'fallback_model', 'fallback_consent')]:
+        if generacion.get(proveedor) == 'deepseek' and isinstance(generacion.get(modelo), str):
+            if generacion[modelo] in anteriores:
+                generacion[modelo] = anteriores[generacion[modelo]]
+                generacion[permiso] = ''
+                if modelo == 'model':
+                    generacion['response_format'] = 'json_object'
+    if (generacion.get('provider') == generacion.get('fallback_provider') == 'deepseek'
+            and generacion.get('model') == generacion.get('fallback_model')):
+        generacion.update(fallback_provider='', fallback_model='', fallback_consent='')
     has_legacy_key = 'api_key' in data['generation']
     legacy_key = data['generation'].pop('api_key', '')
     try:

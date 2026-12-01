@@ -1061,8 +1061,9 @@ No coloques generaciones de IA en esta carpeta como si fueran fuentes.
                     pass
 
             rag = replace(rag_current, model=rag_model)
-            with self.embedder_factory(rag):
-                pass
+            if rag.model != rag_current.model:
+                with self.embedder_factory(rag):
+                    pass
             if data.get('delete_api_key'):
                 delete_secret(generation.secret_name)
             elif api_key.strip():

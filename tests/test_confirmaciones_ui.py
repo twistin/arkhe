@@ -43,6 +43,7 @@ def test_consentimiento_explicito_antes_de_enviar(pagina, salida):
         window.envios = [];
         const original = window.fetch;
         window.fetch = (url, opciones) => {
+            if (url === '/api/state') return Promise.resolve(Response.json(store.state));
             if (url === '/api/provider/confirm') {
                 window.envios.push('consentimiento');
                 if (salida === 'error_api') return Promise.reject(new Error('Fallo simulado'));
@@ -99,6 +100,7 @@ def test_consulta_real_no_se_encola_sin_consentimiento(pagina, salida):
         window.solicitudesRemotas = [];
         const original = window.fetch;
         window.fetch = (url, opciones) => {
+            if (url === '/api/state') return Promise.resolve(Response.json(store.state));
             if (['/api/generate', '/api/provider/confirm'].includes(url)) {
                 window.solicitudesRemotas.push(url);
                 throw new Error('No se permite enviar antes de confirmar');
@@ -110,6 +112,8 @@ def test_consulta_real_no_se_encola_sin_consentimiento(pagina, salida):
         forms.ask({data:{question:'Pregunta sintética'}}).then(() => { window.consultaTerminada = true; });
     }''', salida)
     assert pagina.evaluate('window.solicitudesRemotas') == []
+    if salida != 'error':
+        pagina.locator('[data-confirmar]').wait_for()
     if salida == 'escape':
         pagina.keyboard.press('Escape')
     elif salida == 'fuera':
@@ -133,3 +137,27 @@ def test_marco_egipto_estructurado_y_escapado(pagina):
     assert 'Primera etapa' in resultado['texto'] and 'Segunda etapa' in resultado['texto']
     assert '<img src=x onerror=alert(1)>' in resultado['texto']
     assert resultado['imagenes'] == 0
+
+
+def test_cambio_gemini_a_deepseek_y_autorizacion_desde_vista_previa(pagina):
+    # Simula un cambio guardado mientras la revisión de requisitos sigue abierta.
+    pagina.evaluate("""async () => {
+        const {api} = await import('/assets/js/api.js');
+        const {modalHeEntendidoEsto} = await import('/assets/js/vistas/propuestas.js');
+        await api('/models', {provider:'gemini', generation:'gemini-3.8-flash',
+            fallback_provider:'deepseek', fallback_model:'deepseek-chat', fallback_api_key:'clave-simulada'});
+        modalHeEntendidoEsto({mode:'pedagogy', group:'historia-3gp', duration:30, question:'Pulso'}, {requirements:[]});
+        await api('/models', {provider:'deepseek', generation:'deepseek-flash', fallback_provider:''});
+    }""")
+    envios = []
+    pagina.route('**/api/generate', lambda ruta: (
+        envios.append(ruta.request.post_data_json),
+        ruta.fulfill(status=202, json={'job_id': 'simulado'})
+    ))
+    pagina.locator('#req-confirm-btn').click()
+    pagina.locator('[data-confirmar]').wait_for()
+    assert 'deepseek-flash' in pagina.locator('#dialog').inner_text()
+    assert not envios
+    pagina.locator('[data-confirmar]').click()
+    pagina.wait_for_function("() => !document.querySelector('#dialog').open")
+    assert len(envios) == 1 and envios[0]['mode'] == 'pedagogy'

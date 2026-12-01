@@ -513,7 +513,7 @@ def configurar_generacion_evaluacion(gen_settings, provider, model, enable_revie
             model=modelo,
             base_url=preset['base_url'] or gen_settings.base_url,
             data_residency=preset['data_residency'],
-            response_format=preset['models'].get(modelo, preset['response_format']),
+            response_format='',  # Se resuelve en GenerationSettings como en la aplicación.
             enable_review=enable_review,
             num_ctx=65536,
             max_output_tokens=8192,

@@ -673,6 +673,11 @@ export function modalHeEntendidoEsto(propPayload, previewData, options = {}) {
         confirmBtn.disabled = true;
         confirmBtn.textContent = 'Encolando propuesta…';
         try {
+          if (!await ensureRemoteConsent('pedagogy')) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = `${icon('spark')} Generar propuesta`;
+            return;
+          }
           const finalReqs = recogerRequisitosActuales();
 
           const fichasCheckboxes = Array.from(dialog.querySelectorAll('.ficha-checkbox'));
@@ -714,6 +719,7 @@ async function accionOpenRegenerateProposal({target}) {
     criteria: ctx?.teacher_criteria || '',
     session_date: ctx?.session?.date || null,
   };
+  if (!await ensureRemoteConsent('pedagogy')) return;
   const existingReqs = run.result?.requirements || [];
   toast('Cargando requisitos de la propuesta...');
   try {

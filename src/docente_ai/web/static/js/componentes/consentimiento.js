@@ -1,16 +1,19 @@
 import { confirmar } from './dialogo.js';
 import { api } from '../api.js';
 import { refresh } from './trabajos.js';
+import { toast } from '../ui.js';
 import { store } from '../state.js';
 // Módulo local: responsabilidad separada sin alterar el contenido.
 
 export async function ensureRemoteConsent(mode = 'ask') {
+  // Consultar el destino guardado, incluso si cambió en otra pestaña.
+  await refresh(false);
   const info = (mode === 'pedagogy' ? store.state.pedagogy_provider_info : null) || store.state
     .provider_info;
   if (!info?.is_remote || info.remote_confirmed) return true;
   try {
     const accepted = await confirmar({titulo: 'Autorizar envío al proveedor', accion: 'Autorizar envío', mensaje: [
-      `Enviar a ${info.name} (${info.data_residency}) en ${info.base_url}`,
+      `Enviar a ${info.name} · ${info.model} (${info.data_residency}) en ${info.base_url}`,
       `: pregunta y fragmentos recuperados, con título, autor, año y tipo de fuente. `,
       `Para propuestas también se envían nivel, idioma, duración, criterios que `,
       `escribas y la unidad seleccionada. Nunca se envían documentos completos, `,
@@ -25,7 +28,8 @@ export async function ensureRemoteConsent(mode = 'ask') {
     });
     await refresh(false);
     return true;
-  } catch {
+  } catch (error) {
+    toast(`No se pudo confirmar el envío. ${error.message}`, 'error');
     return false;
   }
 }
@@ -48,7 +52,8 @@ export async function confirmarReserva() {
     await api('/provider/confirm', {confirmed: true, consent_scope: reserva.consent_scope, target: 'reserva'});
     await refresh(false);
     return true;
-  } catch {
+  } catch (error) {
+    toast(`No se pudo confirmar el envío. ${error.message}`, 'error');
     return false;
   }
 }

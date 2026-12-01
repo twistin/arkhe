@@ -685,3 +685,20 @@ def test_gemini_usa_peticion_completa_sin_streaming(monkeypatch):
     assert calls[0][0] == settings.base_url + '/chat/completions'
     assert calls[0][1]['stream'] is False
     assert res['content'] == texto_valido
+
+
+def test_modelo_deepseek_actualizado_requiere_consentimiento_propio(web):
+    cliente, espacio = web
+    anterior = GenerationSettings('deepseek-chat', provider='deepseek')
+    ruta = espacio.root / 'config' / 'generation.yaml'
+    import yaml
+    ruta.write_text(yaml.safe_dump({'schema_version': 1, 'generation': {
+        'provider': 'deepseek', 'model': anterior.model, 'remote_consent': anterior.consent_scope
+    }}))
+    actual = cliente.get('/api/state').json()['provider_info']
+    assert actual['model'] == 'deepseek-flash'
+    assert not actual['remote_confirmed']
+    assert cliente.post('/api/provider/confirm', json={
+        'confirmed': True, 'consent_scope': actual['consent_scope']
+    }).status_code == 200
+    assert load_settings(ruta).remote_confirmed
